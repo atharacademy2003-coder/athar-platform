@@ -1321,7 +1321,7 @@ async function viewMy(V){
     .select('*,student:students(full_name),report:session_reports(*)')
     .lt('session_date', today()).neq('status','cancelled').neq('status','moved')
     .order('session_date',{ascending:false}).order('session_time',{ascending:false}).limit(300);
-  const od = (odRaw||[]).filter(s=>!RP(s) && (s.session_date === yest || s.report_reopened));
+  const od = (odRaw||[]).filter(s=>s.status!=='done' && !RP(s) && (s.session_date === yest || s.report_reopened));
   const { data: pendRaw } = await sb.from('session_reports').select('*,session:sessions(*,student:students(full_name,parent:parents!students_parent_id_fkey(full_name,whatsapp)))').is('shared_at',null).neq('attendance','absent_excused').limit(200);
   const pend = (pendRaw||[]).filter(r=>r.session && r.session.status!=='moved' && r.session.status!=='cancelled').map(r=>({ ...r.session, report:[r] }))
     .sort((a,b)=> (a.session_date+a.session_time)<(b.session_date+b.session_time)?-1:1);

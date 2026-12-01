@@ -168,13 +168,15 @@ function navItems(){
 function render(){
   if(!S.session){ renderLogin(); return; }
   if(!S.profile){ app.innerHTML = '<div class="empty">جار التحميل...</div>'; return; }
-  let r = S.route;
+  let r = S.route, rSid = null;
+  if(r.indexOf('#/reports/') === 0){ rSid = r.slice('#/reports/'.length); r = '#/reports'; }
   if(r === '#/' && S.profile.role === 'teacher') r = '#/my';
-  const title = (navItems().find(n=>n[0]===r)||['','الرئيسية'])[1];
+  const activeR = rSid ? (S.profile.role === 'teacher' ? '#/my-students' : '#/students') : r;
+  const title = rSid ? 'تقارير الطالب' : (navItems().find(n=>n[0]===r)||['','الرئيسية'])[1];
   app.innerHTML = `
   <div class="sidebar">
     <div class="logo">منصة أثر<small>أكاديمية أثر لتعليم القرآن</small></div>
-    <nav>${navItems().map(n=>`<a href="${n[0]}" class="${n[0]===r?'active':''}"><span>${n[1]}</span></a>`).join('')}</nav>
+    <nav>${navItems().map(n=>`<a href="${n[0]}" class="${n[0]===activeR?'active':''}"><span>${n[1]}</span></a>`).join('')}</nav>
     <div class="who"><div class="nm">${esc(S.profile.first_name)} ${esc(S.profile.last_name)} · ${S.profile.role==='admin'?'مسؤول':'معلم'}</div>
       <button class="btn sm ghost mt" data-action="logout">تسجيل الخروج</button></div>
   </div>
@@ -185,7 +187,8 @@ function render(){
   const V = document.getElementById('view');
   ({ '#/':viewDashboard, '#/students':viewStudents, '#/teachers':viewTeachers, '#/parents':viewParents,
      '#/sessions':viewSessions, '#/daily':viewDaily, '#/packages':viewPackages,
-     '#/my':viewMy, '#/my-students':viewMyStudents, '#/my-account':viewMyAccount, '#/notifications':viewNotifs }[r] || viewDashboard)(V);
+     '#/my':viewMy, '#/my-students':viewMyStudents, '#/my-account':viewMyAccount, '#/notifications':viewNotifs,
+     '#/reports':el=>viewStudentReports(el, rSid) }[r] || viewDashboard)(V);
 }
 
 function renderLogin(){
@@ -614,7 +617,9 @@ async function openStudentModal(id){
 }
 
 /* student's past reports (admin + teacher) */
-async function openStudentReports(sid){
+async function viewStudentReports(V, sid){
+  V.innerHTML = '<div class="empty">جار التحميل...</div>';
+  const back = S.profile.role === 'teacher' ? '#/my-students' : '#/students';
   const { data: st } = await sb.from('students').select('full_name').eq('id',sid).single();
   const { data, error } = await sb.from('sessions')
     .select('session_date,session_time,status,teacher:profiles!sessions_teacher_id_fkey(first_name,last_name),report:session_reports(*)')
@@ -622,14 +627,25 @@ async function openStudentReports(sid){
   if(error) return err(error);
   const rows = (data||[]).filter(r=>RP(r));
   const att = k => rows.filter(r=>RP(r).attendance===k).length;
-  openModal(`<h3>تقارير الطالب: ${esc(st?.full_name||'')}</h3>
-   <div class="muted mb">${rows.length} تقرير · حاضر ${att('present')} · غياب بعذر ${att('absent_excused')} · غياب بدون عذر ${att('absent_unexcused')}</div>
-   ${rows.length?`<div style="overflow:auto"><table><tr><th>التاريخ</th><th>المعلم</th><th>الحضور</th><th>التقييم</th><th>ما تم تغطيته</th><th>الواجب</th><th>ملاحظات</th><th>المدة</th></tr>
-   ${rows.map(s=>{ const r=RP(s); return `<tr><td>${s.session_date} ${ftime(s.session_time)}</td><td>${esc(nm(s.teacher))}</td>
-    <td>${ATT[r.attendance]}</td><td>${r.rating?'⭐'.repeat(r.rating):'—'}</td><td>${esc(r.covered||'—')}</td><td>${esc(r.homework||'—')}</td>
-    <td>${esc(r.notes||'')}${r.staff_notes?`<div class="muted">داخلي: ${esc(r.staff_notes)}</div>`:''}</td><td>${r.actual_duration_min?r.actual_duration_min+' د':'—'}</td></tr>`; }).join('')}</table></div>`
-   :'<div class="empty">لا توجد تقارير سابقة لهذا الطالب</div>'}
-   <div class="flex mt"><button class="btn" data-action="modal-close">إغلاق</button></div>`, true);
+  V.innerHTML = `<div class="panel">
+    <div class="flex between mb" style="align-items:flex-start">
+      <div><h3 style="margin:0">تقارير الطالب: ${esc(st?.full_name||'')}</h3>
+        <div class="muted">${rows.length} تقرير · حاضر ${att('present')} · غياب بعذر ${att('absent_excused')} · غياب بدون عذر ${att('absent_unexcused')}</div></div>
+      <a class="btn sm ghost" href="${back}">رجوع</a></div>
+    ${rows.length ? rows.map((s,i)=>{ const r = RP(s); const ab = r.attendance==='present';
+      return `<div class="sess" style="padding:12px 14px;border-right:4px solid ${i===0?'var(--green)':'#e3e8e5'}">
+      <div class="flex between"><div><b style="font-size:15px">${s.session_date} · ${ftime(s.session_time)}</b>
+        <span class="muted"> · ${esc(nm(s.teacher))}</span></div>
+        <div class="flex" style="gap:6px">${i===0?'<span class="badge prepaid">آخر تقرير</span>':''}
+          <span class="badge ${ab?'done':'absent'}">${ATT[r.attendance]}</span></div></div>
+      <div class="muted mt">${r.rating?'⭐'.repeat(r.rating)+' · ':''}${r.actual_duration_min?r.actual_duration_min+' دقيقة':'—'}</div>
+      <div class="mt"><b>ما تم تغطيته:</b> ${esc(r.covered||'—')}</div>
+      <div><b>الواجب:</b> ${esc(r.homework||'—')}</div>
+      <div><b>ملاحظات لولي الأمر:</b> ${esc(r.notes||'—')}</div>
+      ${r.staff_notes?`<div class="muted">داخلي: ${esc(r.staff_notes)}</div>`:''}
+      </div>`; }).join('')
+      : '<div class="empty">لا توجد تقارير لهذا الطالب بعد</div>'}
+  </div>`;
 }
 
 /* ================= PAYMENTS (per student) ================= */
@@ -876,7 +892,8 @@ function sessRowHTML(s, canReport){
       <span class="badge ${s.status}">${SESS_STATUS[s.status]||s.status}${s.rescheduled?' · منقولة':''}</span></div>
     <div class="flex mt">
       ${s.meeting_link?`<a class="btn sm gold" href="${esc(s.meeting_link)}" target="_blank" rel="noopener">دخول الحصة</a>`:''}
-      ${canReport?`<button class="btn sm ${r?'ghost':''}" data-action="report-open" data-id="${s.id}">${r?'عرض/تعديل التقرير':'كتابة التقرير'}</button>`:''}
+      ${canReport? (r ? `<button class="btn sm ghost" data-action="student-reports" data-id="${s.student_id}">التقارير</button>`
+                     : `<button class="btn sm" data-action="report-open" data-id="${s.id}">كتابة التقرير</button>`) :''}
       ${(isAdmin && s.status!=='done')?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">نقل</button>`:''}
       ${r?`<span class="badge done">${ATT[r.attendance]}</span>`:''}
     </div></div>`;
@@ -962,7 +979,7 @@ app.addEventListener('click', async e=>{
     else if(a==='week-prev'){ S.weekOff--; render(); }
     else if(a==='week-next'){ S.weekOff++; render(); }
     else if(a==='week-now'){ S.weekOff=0; render(); }
-    else if(a==='student-reports') openStudentReports(id);
+    else if(a==='student-reports') location.hash = '#/reports/' + id;
     else if(a==='student-pay') openPaymentsModal(id, el.dataset.pkg);
     else if(a==='pay-del'){ if(confirm('حذف هذه الدفعة؟')){ const {error}=await sb.from('package_payments').delete().eq('id',id); if(error) err(error); else { toast('تم الحذف'); openPaymentsModal(el.dataset.sid); if(S.route==='#/packages') render(); } } }
     else if(a==='pkg-edit') openPackageModal(id);

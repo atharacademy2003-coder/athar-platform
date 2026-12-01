@@ -260,12 +260,12 @@ async function viewDashboard(V){
     sb.from('sessions').select('*,student:students(full_name),teacher:profiles!sessions_teacher_id_fkey(first_name,last_name)').eq('session_date',t).order('session_time'),
     sb.from('sessions').select('id',{count:'exact',head:true}).eq('status','done').gte('session_date',mStart),
     sb.from('packages').select('*,student:students(full_name)').eq('active',true),
-    sb.from('session_debits').select('package_id'),
+    sb.from('package_counters').select('package_id,used_sessions'),
     sb.from('sessions').select('*,student:students(full_name),teacher:profiles!sessions_teacher_id_fkey(first_name,last_name),report:session_reports(*)')
       .lt('session_date',t).neq('status','cancelled').neq('status','moved').order('session_date',{ascending:false}).order('session_time',{ascending:false}).limit(500),
   ]);
   const overdue = (odS.data||[]).filter(s=>!RP(s) && s.status!=='cancelled' && s.status!=='moved');
-  const used = {}; (debits.data||[]).forEach(d=>used[d.package_id]=(used[d.package_id]||0)+1);
+  const used = {}; (debits.data||[]).forEach(d=>used[d.package_id]=d.used_sessions);
   const packs = (pkgs.data||[]).map(p=>({...p, remaining: p.total_sessions-(used[p.id]||0)}));
   const low = packs.filter(p=>p.remaining<=2), unpaid = packs.filter(p=>!p.paid);
   V.innerHTML = `
@@ -472,9 +472,9 @@ async function viewFinance(V){
   V.innerHTML = '<div class="empty">جار التحميل...</div>';
   const [{ data: pkgs, error }, { data: debits }] = await Promise.all([
     sb.from('packages').select('*,student:students(full_name,status),payments:package_payments(amount,paid_on)').or('active.eq.true,superseded_at.not.is.null'),
-    sb.from('session_debits').select('package_id') ]);
+    sb.from('package_counters').select('package_id,used_sessions') ]);
   if(error) return err(error);
-  const used = {}; (debits||[]).forEach(d=>used[d.package_id]=(used[d.package_id]||0)+1);
+  const used = {}; (debits||[]).forEach(d=>used[d.package_id]=d.used_sessions);
   const rows = (pkgs||[]).filter(p=>p.student && p.student.status!=='disabled').map(p=>{
     const u = used[p.id]||0, sum = (p.payments||[]).reduce((a,x)=>a+Number(x.amount),0);
     const last = (p.payments||[]).map(x=>x.paid_on).sort().pop();
@@ -534,9 +534,9 @@ async function viewFinance2(V){
   V.innerHTML = '<div class="empty">جار التحميل...</div>';
   const [{ data: pkgs, error }, { data: debits }] = await Promise.all([
     sb.from('packages').select('*,student:students(full_name,status,pay_mode)').order('started_at',{ascending:true}),
-    sb.from('session_debits').select('package_id') ]);
+    sb.from('package_counters').select('package_id,used_sessions') ]);
   if(error) return err(error);
-  const used = {}; (debits||[]).forEach(d=>used[d.package_id]=(used[d.package_id]||0)+1);
+  const used = {}; (debits||[]).forEach(d=>used[d.package_id]=d.used_sessions);
   const rows = (pkgs||[]).filter(p=>p.student && p.student.status!=='disabled');
   const perStu = {};
   rows.forEach(p=>{ (perStu[p.student_id]=perStu[p.student_id]||[]).push(p); });
@@ -697,8 +697,8 @@ async function viewMyStudents(V){
   const { data, error } = await sb.from('students').select('*,parent:parents!students_parent_id_fkey(full_name,whatsapp)').eq('status','active').order('full_name');
   if(error) return err(error);
   const { data: pkgs } = await sb.from('packages').select('*').eq('active',true);
-  const { data: debits } = await sb.from('session_debits').select('package_id');
-  const used = {}; (debits||[]).forEach(d=>used[d.package_id]=(used[d.package_id]||0)+1);
+  const { data: debits } = await sb.from('package_counters').select('package_id,used_sessions');
+  const used = {}; (debits||[]).forEach(d=>used[d.package_id]=d.used_sessions);
   const pkgOf = {}; (pkgs||[]).forEach(p=>pkgOf[p.student_id]=p.total_sessions-(used[p.id]||0));
   V.innerHTML = `<div class="panel"><h3>طلابي (${(data||[]).length})</h3>
   <table><tr><th>الاسم</th><th>الموعد الأسبوعي</th><th>ولي الأمر</th><th>المتبقي من الباقة</th><th></th></tr>
@@ -1072,9 +1072,9 @@ async function viewPackages(V){
   V.innerHTML = '<div class="empty">جار التحميل...</div>';
   const [{ data: pkgs, error }, { data: debits }] = await Promise.all([
     sb.from('packages').select('*,student:students(full_name),payments:package_payments(amount,paid_on)').order('created_at',{ascending:false}),
-    sb.from('session_debits').select('package_id') ]);
+    sb.from('package_counters').select('package_id,used_sessions') ]);
   if(error) return err(error);
-  const used = {}; (debits||[]).forEach(d=>used[d.package_id]=(used[d.package_id]||0)+1);
+  const used = {}; (debits||[]).forEach(d=>used[d.package_id]=d.used_sessions);
   V.innerHTML = `
   <div class="panel">
     <div class="flex between mb"><h3 style="margin:0">الباقات</h3><button class="btn" data-action="pkg-add">+ باقة جديدة</button></div>

@@ -1079,9 +1079,14 @@ app.addEventListener('click', async e=>{
     else if(a==='teacher-restore'){ const {error}=await sb.rpc('admin_archive_teacher',{p_user:id,p_archive:false}); if(error) err(error); else { toast('تم الاسترجاع'); render(); } }
     else if(a==='teacher-purge'){ if(!confirm('حذف نهائي؟ مش هينفع ترجع المعلم تاني.')) return; if(!confirm('تأكيد تاني وأخير: حذف نهائي للمعلم؟')) return;
       const {error}=await sb.rpc('admin_purge_teacher',{p_user:id}); if(error) err(error); else { toast('اتحذف نهائيًا'); render(); } }
-    else if(a==='teacher-pw'){ const pw=genPw(); const {data:t}=await sb.from('profiles').select('first_name,email').eq('id',id).single(); if(!confirm('إعادة تعيين كلمة مرور المعلم؟ كلمة المرور القديمة هتتوقف.')) return;
-      const {error}=await sb.rpc('admin_reset_password',{p_user:id,p_password:pw}); if(error) return err(error);
-      openModal(`<h3>كلمة مرور جديدة</h3><p class="muted mb">انسخها وابعتها للمعلم. تظهر مرة واحدة هنا (مش بتتخزن بنص واضح). لو ضاعت اضغط «إعادة تعيين» تاني.</p><div class="secret">${esc(t?.email||'')}<br>${esc(pw)}</div><div class="flex mt"><button class="btn" data-action="modal-close">تم</button></div>`); }
+    else if(a==='teacher-pw'){ const {data:t}=await sb.from('profiles').select('first_name,email').eq('id',id).single();
+      openModal(`<h3>تعيين كلمة مرور: ${esc(t?.first_name||'')}</h3><form id="pwForm"><div class="muted mb">اكتب كلمة المرور اللي عايزها (8 حروف على الأقل) أو استخدم المقترحة. كلمة المرور القديمة هتتوقف.</div>
+        <div class="field"><label>كلمة المرور الجديدة</label><input name="pw" id="pwIn" dir="ltr" required minlength="8" value="${genPw()}"></div>
+        <div class="flex mt"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" id="pwSug">اقترح كلمة</button><button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div></form>`);
+      document.getElementById('pwSug').onclick=()=>{ document.getElementById('pwIn').value=genPw(); };
+      document.getElementById('pwForm').onsubmit=async ev=>{ ev.preventDefault(); const pw=new FormData(ev.target).get('pw').trim();
+        const {error}=await sb.rpc('admin_reset_password',{p_user:id,p_password:pw}); if(error) return err(error);
+        openModal(`<h3>تم تعيين كلمة المرور</h3><p class="muted mb">انسخها وابعتها للمعلم. بتظهر مرة واحدة هنا ومش بتتخزن بنص واضح.</p><div class="secret">${esc(t?.email||'')}<br>${esc(pw)}</div><div class="flex mt"><button class="btn" data-action="modal-close">تم</button></div>`); }; }
     else if(a==='parent-add') openParentModal();
     else if(a==='parent-edit') openParentModal(id);
     else if(a==='pkg-add') openPackageModal();

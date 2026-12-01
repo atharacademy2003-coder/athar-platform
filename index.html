@@ -141,10 +141,11 @@ tr:hover td{background:#f8faf9}
 .pbar i{flex:1;height:6px;background:#e5ebf0;border-radius:2px}
 .pbar i.on{background:var(--green)}
 .pmarks{white-space:nowrap}
-.psq{display:inline-block;width:11px;height:11px;border:1.5px solid #b9c4bd;border-radius:2px;margin-left:4px;vertical-align:middle}
-.psq.bad{background:var(--danger);border-color:var(--danger)}
-.pcr{display:inline-flex;width:13px;height:13px;border:1.5px solid #b9c4bd;border-radius:50%;align-items:center;justify-content:center;font-size:9px;color:#fff;vertical-align:middle}
-.pcr.ok{background:var(--green);border-color:var(--green)}
+.psq{display:inline-flex;width:14px;height:14px;border:1.5px solid #b9c4bd;border-radius:3px;margin-left:5px;vertical-align:middle;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#fff}
+.psq.bad{background:#e74c3c;border-color:#c0392b}
+.pcr{display:inline-flex;width:14px;height:14px;border:1.5px solid #b9c4bd;border-radius:50%;margin-left:5px;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#fff;vertical-align:middle}
+.pcr.ok{background:#2e9e63;border-color:#2e9e63}
+.modelbl{color:#5b6b63;font-size:11px;font-weight:700}
 </style>
 </head>
 <body>
@@ -562,16 +563,17 @@ async function viewFinance2(V){
   const maxIdx = Math.max.apply(null, cards.map(c=>c.idx));
   const SECS = [['start','● بدأ'],['near','● على وشك الانتهاء'],['done','● انتهى']];
   const bar = (u,T)=>`<div class="pbar">${Array.from({length:T},(_,i)=>`<i class="${i<u?'on':''}"></i>`).join('')}</div>`;
-  const card = c=>{ const p=c.p, mode=(p.student.pay_mode||p.mode), paid=p.paid;
+  const card = c=>{ const p=c.p, paid=p.paid;
+    const lbl = !paid ? '' : (c.sec==='start' ? ' <span class="modelbl">(بيدفع مقدم)</span>' : ' <span class="modelbl">(بيدفع مؤخر)</span>');
     return `<div class="fcard">
-      <div class="flex between"><b>${esc(p.student.full_name)}</b></div>
-      <div><span class="payb ${paid?'paid':'unpaid'}">${paid?'✓ دفع':'✗ لم يدفع'}</span> <span class="modeb">${mode==='postpaid'?'يدفع مؤخر':'يدفع مقدم'}</span></div>
+      <div class="flex between"><span><b>${esc(p.student.full_name)}</b>${lbl}</span>
+        <span class="pmarks"><span class="pcr ${paid?'ok':''}" title="دفع">${paid?'✓':''}</span><span class="psq ${!paid?'bad':''}" title="لم يدفع">${!paid?'✗':''}</span></span></div>
       ${bar(c.u,c.T)}
-      <div class="muted" style="font-size:11px">${c.u} / ${c.T} حصة${p.price!=null?' · '+fm(p.price,p.currency):''}${p.superseded_at?' · سجل منتهي':''}</div>
+      <div class="muted" style="font-size:11px">${c.u} / ${c.T} حصة${p.superseded_at?' · سجل منتهي':''}</div>
     </div>`; };
   let html = `<div class="panel">
     <div class="flex between mb"><h3 style="margin:0">مالية الطلاب ٢</h3></div>
-    <div class="muted mb">كل عمود هو رقم الشهر (الدورة) للطالب: الشهر (1) أول باقة ليه، (2) ثاني باقة… وتحت كل شهر: «بدأ» (قبل آخر حصتين)، «على وشك الانتهاء» (دخل في آخر حصتين)، «انتهى» (اكتملت الباقة). العلامات على كل كارت: «✓ دفع / ✗ لم يدفع» و«يدفع مقدم / يدفع مؤخر».</div>
+    <div class="muted mb">كل عمود هو رقم الشهر (الدورة) للطالب: الشهر (1) أول باقة ليه، (2) ثاني باقة… وتحت كل شهر: «بدأ» (قبل آخر حصتين)، «على وشك الانتهاء» (دخل في آخر حصتين)، «انتهى» (اكتملت الباقة). علامات كل كارت: ○ دفع (بتتظلل خضرا ✓ لما يدفع) و□ لم يدفع (بتتظلل حمرا ✗ لو لم يدفع). لو دفع وهو في «بدأ» يتكتب بعد اسمه (بيدفع مقدم)، ولو دفع في «على وشك الانتهاء» أو «انتهى» يتكتب (بيدفع مؤخر).</div>
     <div class="fcols">`;
   for(let i=1;i<=maxIdx;i++){
     const col = cards.filter(c=>c.idx===i);

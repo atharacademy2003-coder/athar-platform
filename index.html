@@ -564,16 +564,17 @@ async function viewFinance2(V){
   const SECS = [['start','● بدأ'],['near','● على وشك الانتهاء'],['done','● انتهى']];
   const bar = (u,T)=>`<div class="pbar">${Array.from({length:T},(_,i)=>`<i class="${i<u?'on':''}"></i>`).join('')}</div>`;
   const card = c=>{ const p=c.p, paid=p.paid;
-    const lbl = !paid ? '' : (c.sec==='start' ? ' <span class="modelbl">(بيدفع مقدم)</span>' : ' <span class="modelbl">(بيدفع مؤخر)</span>');
+    const mode = p.student.pay_mode || (c.sec==='start'?'prepaid':'postpaid');
+    const lbl = !paid ? '' : ` <span class="modelbl" data-action="f2-mode" data-sid="${p.student_id}" data-v="${mode}" title="اضغط للتبديل بين مقدم ومؤخر" style="cursor:pointer">(بيدفع ${mode==='postpaid'?'مؤخر':'مقدم'})</span>`;
     return `<div class="fcard">
       <div class="flex between"><span><b>${esc(p.student.full_name)}</b>${lbl}</span>
-        <span class="pmarks"><span class="pcr ${paid?'ok':''}" title="دفع">${paid?'✓':''}</span><span class="psq ${!paid?'bad':''}" title="لم يدفع">${!paid?'✗':''}</span></span></div>
+        <span class="pmarks"><span class="pcr ${paid?'ok':''}" title="دفع — اضغط للتسجيل" data-action="f2-paid" data-id="${p.id}" data-v="1" data-price="${p.price||0}" data-cur="${p.currency||''}" style="cursor:pointer">${paid?'✓':''}</span><span class="psq ${!paid?'bad':''}" title="لم يدفع — اضغط للإلغاء" data-action="f2-paid" data-id="${p.id}" data-v="0" style="cursor:pointer">${!paid?'✗':''}</span></span></div>
       ${bar(c.u,c.T)}
       <div class="muted" style="font-size:11px">${c.u} / ${c.T} حصة${p.superseded_at?' · سجل منتهي':''}</div>
     </div>`; };
   let html = `<div class="panel">
     <div class="flex between mb"><h3 style="margin:0">مالية الطلاب ٢</h3></div>
-    <div class="muted mb">كل عمود هو رقم الشهر (الدورة) للطالب: الشهر (1) أول باقة ليه، (2) ثاني باقة… وتحت كل شهر: «بدأ» (قبل آخر حصتين)، «على وشك الانتهاء» (دخل في آخر حصتين)، «انتهى» (اكتملت الباقة). علامات كل كارت: ○ دفع (بتتظلل خضرا ✓ لما يدفع) و□ لم يدفع (بتتظلل حمرا ✗ لو لم يدفع). لو دفع وهو في «بدأ» يتكتب بعد اسمه (بيدفع مقدم)، ولو دفع في «على وشك الانتهاء» أو «انتهى» يتكتب (بيدفع مؤخر).</div>
+    <div class="muted mb">كل عمود هو رقم الشهر (الدورة) للطالب: الشهر (1) أول باقة ليه، (2) ثاني باقة… وتحت كل شهر: «بدأ» (قبل آخر حصتين)، «على وشك الانتهاء» (دخل في آخر حصتين)، «انتهى» (اكتملت الباقة). علامات كل كارت (اضغط عليها للتحكم): ○ دفع (دوس عليها تتظلل خضرا ✓ ويتسجل الدفع) و□ لم يدفع (دوس عليها تتظلل حمرا ✗ ويتلغى الدفع). لو دفع وهو في «بدأ» يتكتب بعد اسمه (بيدفع مقدم)، ولو دفع في «على وشك الانتهاء» أو «انتهى» يتكتب (بيدفع مؤخر).</div>
     <div class="fcols">`;
   for(let i=1;i<=maxIdx;i++){
     const col = cards.filter(c=>c.idx===i);
@@ -1351,6 +1352,15 @@ document.addEventListener('click', async e=>{
     else if(a==='parent-edit') openParentModal(id);
     else if(a==='pkg-add') openPackageModal();
     else if(a==='pkg-paid'){ const {error} = await sb.from('packages').update({paid:el.dataset.v==='1'}).eq('id',id); if(error)err(error); else render(); }
+    else if(a==='f2-paid'){ if(el.dataset.v==='1'){
+        const {data:pays}=await sb.from('package_payments').select('id').eq('package_id',id);
+        if(!pays?.length && +el.dataset.price>0){ const {error:e1}=await sb.from('package_payments').insert({package_id:id,amount:+el.dataset.price,currency:el.dataset.cur||'EGP',paid_on:today(),note:'تم الدفع'}); if(e1) return err(e1); }
+        const {error:e2}=await sb.from('packages').update({paid:true}).eq('id',id); if(e2) err(e2); else { toast('اتسجل الدفع'); render(); } }
+      else { const {error:e1}=await sb.from('package_payments').delete().eq('package_id',id); const {error:e2}=await sb.from('packages').update({paid:false}).eq('id',id); if(e1||e2) err(e1||e2); else { toast('اتلغى الدفع'); render(); } } }
+    else if(a==='f2-mode'){ const m = el.dataset.v==='postpaid'?'prepaid':'postpaid';
+      const {error:e1}=await sb.from('students').update({pay_mode:m}).eq('id',el.dataset.sid);
+      const {error:e2}=await sb.from('packages').update({mode:m}).eq('student_id',el.dataset.sid);
+      if(e1||e2) err(e1||e2); else { toast('اتحول لـ'+(m==='postpaid'?'مؤخر':'مقدم')); render(); } }
     else if(a==='pkg-active'){ const {error} = await sb.from('packages').update({active:el.dataset.v==='1'}).eq('id',id); if(error)err(error); else render(); }
     else if(a==='week-prev'){ S.weekOff--; render(); }
     else if(a==='week-next'){ S.weekOff++; render(); }

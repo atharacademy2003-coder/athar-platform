@@ -541,7 +541,7 @@ async function openFinPayModal(pkgId){
 /* ================= STUDENTS SHEET (admin accounting) ================= */
 async function viewFinance2(V, silent){
   if(!silent) V.innerHTML = '<div class="empty">جار التحميل...</div>';
-  if(!window.__f2timer){ window.__f2timer = setInterval(()=>{ const v=document.getElementById('view'); if(location.hash==='#/finance2' && v && !document.hidden && !document.querySelector('.modal,.modal-bg')) viewFinance2(v,true); }, 15000);
+  if(!window.__f2timer){ window.__f2timer = setInterval(()=>{ const v=document.getElementById('view'); if(location.hash==='#/finance2' && v && !document.hidden && !document.querySelector('.modal,.modal-bg')) viewFinance2(v,true); }, 60000);
     document.addEventListener('visibilitychange',()=>{ const v=document.getElementById('view'); if(!document.hidden && location.hash==='#/finance2' && v) viewFinance2(v,true); }); }
   const [{ data: pkgs, error }, { data: debits }] = await Promise.all([
     sb.from('packages').select('*,student:students(full_name,status,pay_mode)').order('started_at',{ascending:true}),

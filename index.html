@@ -909,12 +909,14 @@ function sessRowHTML(s, canReport){
       ${(s.report_reopened && !RP(s) && missedReport(s))?'<span class="badge prepaid">مفتوحة للتسجيل</span>':''}</div>
     <div class="flex mt">
       ${(()=>{ const gate = isAdmin || teacherCanAct(s);
+        const dead = (s.status==='moved' || s.status==='cancelled');
         return (s.meeting_link ? (gate ? `<a class="btn sm gold" href="${esc(s.meeting_link)}" target="_blank" rel="noopener">دخول الحصة</a>` : '') : '')
           + (canReport ? (r ? `<button class="btn sm ghost" data-action="student-reports" data-id="${s.student_id}">التقارير</button>`
-              : (canWriteReport(s) ? (gate ? `<button class="btn sm" data-action="report-open" data-id="${s.id}">${s.report_reopened?'تسجيل التقرير':'كتابة التقرير'}</button>` : '')
-                 : (isAdmin ? `<button class="btn sm gold" data-action="reopen-report" data-id="${s.id}">إعادة فتح للتسجيل</button>`
-                            : '<span class="muted">انتهت مدة التسجيل · كلّم الإدارة</span>'))) : '')
-          + (!gate && !r && s.status!=='done' ? `<span class="muted">تفتح ${opensLabel(s)} (قبل الحصة بـ6 ساعات)</span>` : ''); })()}
+              : (dead ? ''
+                 : (canWriteReport(s) ? (gate ? `<button class="btn sm" data-action="report-open" data-id="${s.id}">${s.report_reopened?'تسجيل التقرير':'كتابة التقرير'}</button>` : '')
+                    : (isAdmin ? `<button class="btn sm gold" data-action="reopen-report" data-id="${s.id}">إعادة فتح للتسجيل</button>`
+                               : '<span class="muted">انتهت مدة التسجيل · كلّم الإدارة</span>')))) : '')
+          + (!gate && !r && !dead && s.status!=='done' ? `<span class="muted">تفتح ${opensLabel(s)} (قبل الحصة بـ6 ساعات)</span>` : ''); })()}
       ${(isAdmin && s.status!=='done' && s.status!=='moved')?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">نقل</button>`:''}
       ${r?`<span class="badge done">${ATT[r.attendance]}</span>`:''}
     </div></div>`;

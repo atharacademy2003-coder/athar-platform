@@ -980,7 +980,7 @@ function wireRange(idp, setFn){
 
 async function viewSessionsRange(V){
   V.innerHTML = '<div class="empty">جار التحميل...</div>';
-  let qy = sb.from('sessions').select('*,student:students(full_name),teacher:profiles!sessions_teacher_id_fkey(first_name,last_name),report:session_reports(*)')
+  let qy = sb.from('sessions').select('*,student:students(full_name,parent:parents!students_parent_id_fkey(full_name,whatsapp)),teacher:profiles!sessions_teacher_id_fkey(first_name,last_name),report:session_reports(*)')
     .gte('session_date',S.sFrom).lte('session_date',S.sTo).order('session_date').order('session_time').limit(1000);
   if(S.sessTeacher) qy = qy.eq('teacher_id',S.sessTeacher);
   if(S.sessStatus) qy = qy.eq('status',S.sessStatus);

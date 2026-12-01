@@ -65,7 +65,7 @@ tr:hover td{background:#f8faf9}
 .badge.scheduled{background:#e8f0fb;color:var(--info)}
 .badge.done{background:#e6f6ec;color:var(--ok)}
 .badge.absent{background:#fdecea;color:var(--danger)}
-.badge.moved{background:#fdf3e0;color:var(--warn)}
+.badge.moved{background:#fdecea;color:var(--danger)}
 .badge.cancelled{background:#eee;color:#666}
 .badge.active{background:#e6f6ec;color:var(--ok)}
 .badge.paused,.badge.disabled{background:#eee;color:#666}
@@ -114,7 +114,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const app = document.getElementById('app');
 const DAYS = [{i:6,n:'السبت'},{i:0,n:'الأحد'},{i:1,n:'الاثنين'},{i:2,n:'الثلاثاء'},{i:3,n:'الأربعاء'},{i:4,n:'الخميس'},{i:5,n:'الجمعة'}];
 const DAY_SHORT = {0:'أحد',1:'اثنين',2:'ثلاثاء',3:'أربعاء',4:'خميس',5:'جمعة',6:'سبت'};
-const SESS_STATUS = {scheduled:'مجدولة',done:'تمت',absent:'غائب',moved:'مؤجلة',cancelled:'ملغاة'};
+const SESS_STATUS = {scheduled:'مجدولة',done:'تمت',absent:'غائب',moved:'منقولة',cancelled:'ملغاة'};
 const ATT = {present:'حاضر',absent_excused:'غائب بعذر',absent_unexcused:'غائب بدون عذر'};
 const MODE = {prepaid:'مقدم',postpaid:'مؤخر'};
 const GENDER = {male:'ذكر',female:'أنثى'};
@@ -408,7 +408,7 @@ async function viewSessions(V){
         ${list.map(s=>`<div class="sess"><span class="t">${ftime(s.session_time)}</span> ${esc(s.student?.full_name)}
           <div class="muted">${esc(s.teacher?.first_name||'')}</div>
           <div class="flex between mt"><span class="badge ${s.status}">${SESS_STATUS[s.status]}${s.rescheduled?' · منقولة':''}</span>
-          ${(S.profile.role==='admin' && s.status!=='done')?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">نقل</button>`:''}
+          ${(S.profile.role==='admin' && s.status!=='done' && s.status!=='moved')?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">نقل</button>`:''}
           ${s.meeting_link?`<a href="${esc(s.meeting_link)}" target="_blank" rel="noopener">دخول</a>`:''}</div></div>`).join('')||'<div class="empty" style="padding:8px">—</div>'}
       </div>`; }).join('')}
     </div>
@@ -812,7 +812,7 @@ async function viewDaily(V){
     <td>${s.session_date}</td><td>${ftime(s.session_time)}</td><td>${esc(s.student?.full_name)}</td><td>${esc(s.teacher?.first_name||'')}</td>
     <td><span class="badge ${s.status}">${SESS_STATUS[s.status]}</span>${s.rescheduled?' <span class="muted">(منقولة)</span>':''}</td>
     <td>${r?ATT[r.attendance]:'—'}</td><td>${r?.rating? '⭐'.repeat(r.rating):'—'}</td>
-    <td>${esc(r?.covered||'—')}</td><td>${esc(r?.homework||'—')}</td><td>${r?.actual_duration_min? r.actual_duration_min+' د':'—'}</td>${S.profile.role==='admin'?`<td>${s.status!=='done'?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">نقل</button>`:''}</td>`:''}</tr>`; }).join('')}</table></div>`:'<div class="empty">لا توجد حصص في هذه المدة</div>'}
+    <td>${esc(r?.covered||'—')}</td><td>${esc(r?.homework||'—')}</td><td>${r?.actual_duration_min? r.actual_duration_min+' د':'—'}</td>${S.profile.role==='admin'?`<td>${(s.status!=='done'&&s.status!=='moved')?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">نقل</button>`:''}</td>`:''}</tr>`; }).join('')}</table></div>`:'<div class="empty">لا توجد حصص في هذه المدة</div>'}
   </div>`;
   const setR = ()=>{ S.dFrom = document.getElementById('dFrom').value||today(); S.dTo = document.getElementById('dTo').value||S.dFrom; if(S.dTo<S.dFrom) S.dTo=S.dFrom; render(); };
   document.getElementById('dFrom').onchange = setR; document.getElementById('dTo').onchange = setR;
@@ -904,7 +904,7 @@ function sessRowHTML(s, canReport){
   return `<div class="sess" style="padding:10px 12px">
     <div class="flex between"><div><span class="t" style="font-size:15px">${ftime(s.session_time)}</span> · <b>${esc(s.student?.full_name)}</b>
       ${isAdmin?` · <span class="muted">${esc(s.teacher?nm(s.teacher):'—')}</span>`:''} · ${s.duration_min} دقيقة</div>
-      <span class="badge ${s.status}">${SESS_STATUS[s.status]||s.status}${s.rescheduled?' · منقولة':''}</span>
+      <span class="badge ${s.status}">${SESS_STATUS[s.status]||s.status}</span>
       ${missedReport(s)?`<span class="badge absent">${reportLocked(s)?'لم تُسجَّل · مقفولة':'لم تُسجَّل'}</span>`:''}
       ${(s.report_reopened && !RP(s) && missedReport(s))?'<span class="badge prepaid">مفتوحة للتسجيل</span>':''}</div>
     <div class="flex mt">
@@ -915,7 +915,7 @@ function sessRowHTML(s, canReport){
                  : (isAdmin ? `<button class="btn sm gold" data-action="reopen-report" data-id="${s.id}">إعادة فتح للتسجيل</button>`
                             : '<span class="muted">انتهت مدة التسجيل · كلّم الإدارة</span>'))) : '')
           + (!gate && !r && s.status!=='done' ? `<span class="muted">تفتح ${opensLabel(s)} (قبل الحصة بـ6 ساعات)</span>` : ''); })()}
-      ${(isAdmin && s.status!=='done')?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">نقل</button>`:''}
+      ${(isAdmin && s.status!=='done' && s.status!=='moved')?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">نقل</button>`:''}
       ${r?`<span class="badge done">${ATT[r.attendance]}</span>`:''}
     </div></div>`;
 }
@@ -931,7 +931,7 @@ function opensAt(s){ return new Date(sessStart(s).getTime() - 6*3600*1000); }
 function teacherCanAct(s){ return new Date() >= opensAt(s); }
 function opensLabel(s){ const d=opensAt(s); return dstr(d)+' · '+pad(d.getHours())+':'+pad(d.getMinutes()); }
 function reportLocked(s){ return !RP(s) && s.session_date < addDays(today(),-1) && !s.report_reopened; }
-function canWriteReport(s){ if(RP(s)) return false; if(S.profile.role === 'admin') return true; return !reportLocked(s); }
+function canWriteReport(s){ if(RP(s)) return false; if(s.status==='moved'||s.status==='cancelled') return false; if(S.profile.role === 'admin') return true; return !reportLocked(s); }
 function arCount(n){ return n===1?'حصة واحدة':(n===2?'حصتان':n+' حصص'); }
 function groupedByDay(rows, canReport){
   if(!rows.length) return '<div class="empty">لا توجد حصص في هذه المدة</div>';

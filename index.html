@@ -881,11 +881,12 @@ function sessRowHTML(s, canReport){
       ${r?`<span class="badge done">${ATT[r.attendance]}</span>`:''}
     </div></div>`;
 }
+function arCount(n){ return n===1?'حصة واحدة':(n===2?'حصتان':n+' حصص'); }
 function groupedByDay(rows, canReport){
   if(!rows.length) return '<div class="empty">لا توجد حصص في هذه المدة</div>';
   const by = {}; rows.forEach(s=>(by[s.session_date]=by[s.session_date]||[]).push(s));
   return Object.keys(by).sort().map(d=>{ const dn = DAY_SHORT[new Date(d+'T00:00:00').getDay()];
-    return `<h4 style="margin:14px 0 6px;color:var(--green)">${d} · ${dn} <span class="muted">(${by[d].length} حصة)</span></h4>${by[d].map(s=>sessRowHTML(s,canReport)).join('')}`; }).join('');
+    return `<h4 style="margin:14px 0 6px;color:var(--green)">${d} · ${dn} <span class="muted">(${arCount(by[d].length)})</span></h4>${by[d].map(s=>sessRowHTML(s,canReport)).join('')}`; }).join('');
 }
 function rangeBarHTML(act, from, to, idp){
   return `<div class="flex mb" style="flex-wrap:wrap;gap:8px"><label style="margin:0">من</label><input id="${idp}From" type="date" style="width:auto" value="${from}">

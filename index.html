@@ -123,16 +123,20 @@ tr:hover td{background:#f8faf9}
 .fcols{display:flex;gap:8px;overflow-x:auto;align-items:flex-start;padding-bottom:8px}
 .fcol{min-width:196px;flex:0 0 196px;background:#f7faf8;border:1px solid #dde3ea;border-radius:10px;padding:6px}
 .fcolh{font-weight:800;text-align:center;padding:2px 0 6px;font-size:13px}
-.fsec{border-radius:8px;padding:5px;margin-bottom:6px;background:#fff;border:1px solid #e5ebf0}
-.fsec .fsech{display:inline-block;border-radius:20px;padding:2px 10px;font-size:11px;font-weight:700;margin-bottom:5px}
-.fsec.start{background:#f4faf6}
-.fsec.start .fsech{background:#dcf0e4;color:#1e7e4b}
-.fsec.near{background:#fffcf0}
-.fsec.near .fsech{background:#fbeec0;color:#96700a}
-.fsec.done{background:#f6f7f7}
-.fsec.done .fsech{background:#e3e8e8;color:#5b6b63}
-.fcard{border:1px solid #e5ebf0;border-radius:7px;padding:4px 6px;margin-bottom:5px;background:#fff;font-size:11px}
-.fcard b{font-size:11px}
+.fsec{border-radius:8px;padding:6px;margin-bottom:6px;background:#fff;border:1px solid #e5ebf0;border-right:5px solid #cfd8d3}
+.fsec .fsech{display:inline-block;border-radius:6px;padding:3px 12px;font-size:13px;font-weight:800;margin-bottom:6px;color:#fff}
+.fsec.start{background:#f2faf5;border-color:#2e9e63}
+.fsec.start .fsech{background:#2e9e63}
+.fsec.near{background:#fff8ee;border-color:#e67e22}
+.fsec.near .fsech{background:#e67e22}
+.fsec.done{background:#fdf2f0;border-color:#c0392b}
+.fsec.done .fsech{background:#c0392b}
+.fcard{border:1px solid #e5ebf0;border-radius:7px;padding:5px 7px;margin-bottom:6px;background:#fff;font-size:12px}
+.fcard b{font-size:12px}
+.payb{display:inline-block;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:800;margin-top:3px}
+.payb.paid{background:#e6f4ea;color:#1e7e4b;border:1px solid #9ed3b0}
+.payb.unpaid{background:#fce8e4;color:#c0392b;border:1px solid #f0a99b}
+.modeb{display:inline-block;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:700;margin-top:3px;background:#e8eef7;color:#24508f;border:1px solid #b9cbe6}
 .pbar{display:flex;gap:2px;margin:4px 0 2px}
 .pbar i{flex:1;height:6px;background:#e5ebf0;border-radius:2px}
 .pbar i.on{background:var(--green)}
@@ -560,15 +564,14 @@ async function viewFinance2(V){
   const bar = (u,T)=>`<div class="pbar">${Array.from({length:T},(_,i)=>`<i class="${i<u?'on':''}"></i>`).join('')}</div>`;
   const card = c=>{ const p=c.p, mode=(p.student.pay_mode||p.mode), paid=p.paid;
     return `<div class="fcard">
-      <div class="flex between"><b>${esc(p.student.full_name)}</b>
-        <span class="pmarks"><span class="psq ${!paid?'bad':''}" title="لم يدفع"></span><span class="pcr ${paid?'ok':''}" title="دفع">${paid?'✓':''}</span></span></div>
-      <div class="muted" style="font-size:10px">(${mode==='postpaid'?'بيدفع مؤخر':'بيدفع مقدم'})${p.superseded_at?' · سجل منتهي':''}</div>
+      <div class="flex between"><b>${esc(p.student.full_name)}</b></div>
+      <div><span class="payb ${paid?'paid':'unpaid'}">${paid?'✓ دفع':'✗ لم يدفع'}</span> <span class="modeb">${mode==='postpaid'?'يدفع مؤخر':'يدفع مقدم'}</span></div>
       ${bar(c.u,c.T)}
-      <div class="muted" style="font-size:10px">${c.u} / ${c.T} حصة${p.price!=null?' · '+fm(p.price,p.currency):''}</div>
+      <div class="muted" style="font-size:11px">${c.u} / ${c.T} حصة${p.price!=null?' · '+fm(p.price,p.currency):''}${p.superseded_at?' · سجل منتهي':''}</div>
     </div>`; };
   let html = `<div class="panel">
     <div class="flex between mb"><h3 style="margin:0">مالية الطلاب ٢</h3></div>
-    <div class="muted mb">كل عمود هو رقم الشهر (الدورة) للطالب: الشهر (1) أول باقة ليه، (2) ثاني باقة… وتحت كل شهر: «بدأ» (قبل آخر حصتين)، «على وشك الانتهاء» (دخل في آخر حصتين)، «انتهى» (اكتملت الباقة). العلامات: ○ دفع · □ لم يدفع.</div>
+    <div class="muted mb">كل عمود هو رقم الشهر (الدورة) للطالب: الشهر (1) أول باقة ليه، (2) ثاني باقة… وتحت كل شهر: «بدأ» (قبل آخر حصتين)، «على وشك الانتهاء» (دخل في آخر حصتين)، «انتهى» (اكتملت الباقة). العلامات على كل كارت: «✓ دفع / ✗ لم يدفع» و«يدفع مقدم / يدفع مؤخر».</div>
     <div class="fcols">`;
   for(let i=1;i<=maxIdx;i++){
     const col = cards.filter(c=>c.idx===i);

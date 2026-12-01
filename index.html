@@ -254,7 +254,7 @@ function sessTable(rows, showDate=true){
 async function viewStudents(V){
   V.innerHTML = '<div class="empty">جار التحميل...</div>';
   const { data, error } = await sb.from('students')
-    .select('*,teacher:profiles!students_teacher_id_fkey(first_name,last_name),parent:parents(full_name)')
+    .select('*,teacher:profiles!students_teacher_id_fkey(first_name,last_name),parent:parents!students_parent_id_fkey(full_name)')
     .order('created_at',{ascending:false});
   if(error) return err(error);
   const isAdmin = S.profile.role==='admin';
@@ -632,7 +632,7 @@ async function openReportModal(sessionId){
 
 async function viewMyStudents(V){
   V.innerHTML = '<div class="empty">جار التحميل...</div>';
-  const { data, error } = await sb.from('students').select('*,parent:parents(full_name,whatsapp)').eq('status','active').order('full_name');
+  const { data, error } = await sb.from('students').select('*,parent:parents!students_parent_id_fkey(full_name,whatsapp)').eq('status','active').order('full_name');
   if(error) return err(error);
   const { data: pkgs } = await sb.from('packages').select('*').eq('active',true);
   const { data: debits } = await sb.from('session_debits').select('package_id');

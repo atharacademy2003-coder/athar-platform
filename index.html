@@ -415,7 +415,7 @@ async function viewSessions(V){
         ${list.map(s=>`<div class="sess"><span class="t">${ftime(s.session_time)}</span> ${esc(s.student?.full_name)}
           <div class="muted">${esc(s.teacher?.first_name||'')}</div>
           <div class="flex between mt"><span class="badge ${s.status}">${SESS_STATUS[s.status]}</span>
-          ${(S.profile.role==='admin' && s.status!=='done' && s.status!=='moved')?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">نقل</button>`:''}
+          ${(s.status!=='done' && s.status!=='moved' && s.status!=='cancelled')?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">نقل</button>`:''}
           ${s.meeting_link?`<a href="${esc(s.meeting_link)}" target="_blank" rel="noopener">دخول</a>`:''}</div></div>`).join('')||'<div class="empty" style="padding:8px">—</div>'}
       </div>`; }).join('')}
     </div>
@@ -1046,7 +1046,7 @@ async function viewMy(V){
       ${od.map(s=>`<div class="sess" style="padding:10px 12px">
         <div class="flex between"><div><b>${s.session_date}</b> · ${ftime(s.session_time)} · <b>${esc(s.student?.full_name)}</b> · ${s.duration_min} دقيقة</div>
           <span class="badge absent">لم تُسجَّل</span></div>
-        <div class="flex mt"><button class="btn sm" data-action="report-open" data-id="${s.id}">تسجيل التقرير</button></div>
+        <div class="flex mt"><button class="btn sm" data-action="report-open" data-id="${s.id}">تسجيل التقرير</button><button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">نقل</button></div>
       </div>`).join('')}</div>`:''}
     <div class="panel"><h3>${from===to?(from===today()?'حصص اليوم':'حصص يوم '+from):'حصص من '+from+' إلى '+to} (${rows.length})</h3>
     ${rangeBarHTML('myrange',from,to,'my')}

@@ -574,9 +574,18 @@ async function viewFinance2(V){
       ${bar(c.u,c.T)}
       <div class="muted" style="font-size:11px">${c.u} / ${c.T} حصة${p.superseded_at?' · سجل منتهي':''}</div>
     </div>`; };
+  const ud = cards.filter(c=>c.sec==='done' && !c.p.paid);
+  const adv = cards.filter(c=>c.sec==='start' && !c.p.paid && (c.idx===1 || (c.p.student.pay_mode||'')==='prepaid'));
+  const chip = (c,cls)=>`<span class="payb ${cls}" style="margin-left:6px;margin-bottom:4px">${cls==='unpaid'?'✗':'•'} ${esc(c.p.student.full_name)} · الشهر (${c.idx})</span>`;
   let html = `<div class="panel">
     <div class="flex between mb"><h3 style="margin:0">مالية الطلاب ٢</h3></div>
     <div class="muted mb">كل عمود هو رقم الشهر (الدورة) للطالب: الشهر (1) أول باقة ليه، (2) ثاني باقة… وتحت كل شهر: «بدأ» (قبل آخر حصتين)، «على وشك الانتهاء» (دخل في آخر حصتين)، «انتهى» (اكتملت الباقة). علامات كل كارت (اضغط عليها للتحكم): ○ دفع (دوس عليها تتظلل خضرا ✓ ويتسجل الدفع) و□ لم يدفع (دوس عليها تتظلل حمرا ✗ ويتلغى الدفع). لو دفع وهو في «بدأ» يتكتب بعد اسمه (بيدفع مقدم)، ولو دفع في «على وشك الانتهاء» أو «انتهى» يتكتب (بيدفع مؤخر).</div>
+    <div class="fsec done"><div class="fsech">مؤخر (${ud.length})</div>
+      <div class="muted" style="font-size:11px;margin-bottom:5px">(الناس اللي دخلت خانة انتهى ولسه ما دفعتش)</div>
+      ${ud.length ? ud.map(c=>chip(c,'unpaid')).join('') : '<span class="payb paid">✓ الكل دفع</span>'}</div>
+    <div class="fsec start"><div class="fsech">مقدم (${adv.length})</div>
+      <div class="muted" style="font-size:11px;margin-bottom:5px">(بيدفع مقدم — في الشهر الأول: كل اللي في «بدأ» ولسه ما دفعوش · من الشهر الثاني والتالت والرابع: اللي في «بدأ» ولسه ما دفع ومحدد إنه بيدفع مقدم)</div>
+      ${adv.length ? adv.map(c=>chip(c,'paid')).join('') : '<span class="payb paid">✓ مفيش</span>'}</div>
     <div class="fcols">`;
   for(let i=1;i<=maxIdx;i++){
     const col = cards.filter(c=>c.idx===i);
@@ -585,12 +594,7 @@ async function viewFinance2(V){
       html += `<div class="fsec ${k}"><div class="fsech">${t} (${list.length})</div>${list.map(card).join('')||'<div class="muted" style="font-size:10px">—</div>'}</div>`; });
     html += '</div>';
   }
-  html += '</div>';
-  const ud = cards.filter(c=>c.sec==='done' && !c.p.paid);
-  html += `<div class="fsec done" style="margin-top:10px"><div class="fsech">✗ الناس اللي ما دفعتش (${ud.length})</div>
-    <div class="muted" style="font-size:11px;margin-bottom:5px">كل طالب «انتهى» الشهر بتاعه ولم يدفع لسه، من كل الشهور في مكان واحد.</div>
-    ${ud.length ? ud.map(c=>`<span class="payb unpaid" style="margin-left:6px;margin-bottom:4px">✗ ${esc(c.p.student.full_name)} · الشهر (${c.idx})</span>`).join('') : '<span class="payb paid">✓ الكل دفع</span>'}</div>`;
-  html += '</div>';
+  html += '</div></div>';
   V.innerHTML = html;
 }
 

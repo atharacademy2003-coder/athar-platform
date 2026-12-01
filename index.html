@@ -72,6 +72,7 @@ tr:hover td{background:#f8faf9}
 .badge.paid{background:#e6f6ec;color:var(--ok)}
 .badge.unpaid{background:#fdecea;color:var(--danger)}
 .badge.prepaid{background:#e8f0fb;color:var(--info)}
+.badge.wait{background:#f3e8fb;color:#7d3c98}
 .badge.postpaid{background:#f3e8fb;color:#7d3c98}
 .muted{color:var(--muted);font-size:12.5px}
 .flex{display:flex;align-items:center;gap:10px}
@@ -424,6 +425,13 @@ async function viewSessions(V){
 
 /* ================= TEACHER PORTAL ================= */
 
+async function markShared(sessionId){
+  const { error } = await sb.from('session_reports')
+    .update({ shared_at: new Date().toISOString() }).eq('session_id', sessionId).is('shared_at', null);
+  if(error){ err(error); return; }
+  toast('تم تسجيل المشاركة — الحصة اتحسبت');
+  setTimeout(()=>{ if(document.getElementById('view')) render(); }, 900);
+}
 async function openReportModal(sessionId){
   const { data: s, error } = await sb.from('sessions').select('*,student:students(full_name),report:session_reports(*)').eq('id',sessionId).single();
   if(error) return err(error);
@@ -441,7 +449,7 @@ async function openReportModal(sessionId){
     <div class="field"><label>الواجب</label><input name="homework" value="${esc(r.homework||'')}"></div>
     <div class="field"><label>ملاحظات لولي الأمر</label><input name="notes" value="${esc(r.notes||'')}"></div>
     <div class="field"><label>ملاحظات داخلية (للإدارة فقط)</label><input name="staff_notes" value="${esc(r.staff_notes||'')}"></div>
-    <div class="muted mb">تسليم التقرير يحدّث حالة الحصة ويخصم من الباقة تلقائيا حسب الحضور.</div>
+    <div class="muted mb">بعد تسليم التقرير لازم تدوس «شارك على واتساب» — وقتها بس الحصة تتحسب وتتخصم من الباقة ويتحسب أجر المعلم.</div>
     <div class="flex"><button class="btn" type="submit">تسليم التقرير</button><button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div>
   </form>`);
   document.getElementById('rpForm').onsubmit = async e => {
@@ -762,7 +770,7 @@ async function renderStatement(el, tid, month){
       <div class="card"><div class="num">${(ss||[]).filter(s=>s.status==='scheduled').length}</div><div class="lbl">حصص قادمة بالشهر</div></div></div>
     ${done.length?`<table><tr><th>التاريخ</th><th>الطالب</th><th>المدة</th><th>المستحق</th></tr>
     ${done.map(s=>`<tr><td>${s.session_date} ${ftime(s.session_time)}</td><td>${esc(s.student?.full_name)}</td><td>${mins(s)} د</td><td>${fm(Math.round(mins(s)/60*rate*100)/100,'EGP')}</td></tr>`).join('')}</table>`:'<div class="empty">لا توجد حصص منفذة في هذا الشهر</div>'}
-    <div class="muted mt">المستحق = مدة الحصة الفعلية × أجر الساعة، بالجنيه المصري، للحصص التي تم تسليم تقريرها كحضور.</div>`;
+    <div class="muted mt">المستحق = مدة الحصة الفعلية × أجر الساعة، بالجنيه المصري، للحصص اللي اتسجل تقريرها واتشارك على واتساب (حضور).</div>`;
   document.getElementById('stMonth').onchange = e=>{ if(e.target.value) renderStatement(el, tid, e.target.value); };
 }
 async function openTeacherAccount(tid){
@@ -777,7 +785,7 @@ async function viewMyAccount(V){
 /* ================= DAILY REPORT (range) ================= */
 async function viewDaily(V){
   const from = S.dFrom || today(), to = S.dTo || from;
-  let qy = sb.from('sessions').select('*,student:students(full_name),teacher:profiles!sessions_teacher_id_fkey(first_name,last_name),report:session_reports(*)')
+  let qy = sb.from('sessions').select('*,student:students(full_name,parent:parents!students_parent_id_fkey(full_name,whatsapp)),teacher:profiles!sessions_teacher_id_fkey(first_name,last_name),report:session_reports(*)')
     .gte('session_date',from).lte('session_date',to).order('session_date',{ascending:false}).order('session_time').limit(1000);
   if(S.dailyTeacher) qy = qy.eq('teacher_id',S.dailyTeacher);
   if(S.dailyStatus) qy = qy.eq('status',S.dailyStatus);
@@ -904,7 +912,8 @@ function sessRowHTML(s, canReport){
       ${isAdmin?` · <span class="muted">${esc(s.teacher?nm(s.teacher):'—')}</span>`:''} · ${s.duration_min} دقيقة</div>
       <span class="badge ${s.status}">${SESS_STATUS[s.status]||s.status}</span>
       ${missedReport(s)?`<span class="badge absent">${reportLocked(s)?'لم تُسجَّل · مقفولة':'لم تُسجَّل'}</span>`:''}
-      ${(s.report_reopened && !RP(s) && missedReport(s))?'<span class="badge prepaid">مفتوحة للتسجيل</span>':''}</div>
+      ${(s.report_reopened && !RP(s) && missedReport(s))?'<span class="badge prepaid">مفتوحة للتسجيل</span>':''}
+      ${(r && !r.shared_at)?'<span class="badge wait">بانتظار المشاركة</span>':''}</div>
     <div class="flex mt">
       ${(()=>{ const gate = isAdmin || teacherCanAct(s);
         const dead = (s.status==='moved' || s.status==='cancelled');
@@ -914,7 +923,8 @@ function sessRowHTML(s, canReport){
                  : (canWriteReport(s) ? (gate ? `<button class="btn sm" data-action="report-open" data-id="${s.id}">${s.report_reopened?'تسجيل التقرير':'كتابة التقرير'}</button>` : '')
                     : (isAdmin ? `<button class="btn sm gold" data-action="reopen-report" data-id="${s.id}">إعادة فتح للتسجيل</button>`
                                : '<span class="muted">انتهت مدة التسجيل · كلّم الإدارة</span>')))) : '')
-          + (!gate && !r && !dead && s.status!=='done' ? `<span class="muted">تفتح ${opensLabel(s)} (قبل الحصة بـ6 ساعات)</span>` : ''); })()}
+          + (!gate && !r && !dead && s.status!=='done' ? `<span class="muted">تفتح ${opensLabel(s)} (قبل الحصة بـ6 ساعات)</span>` : '')
+          + (r ? `<a class="btn sm ${r.shared_at?'ghost':'gold'}" data-action="share-report" data-id="${s.id}" href="${esc(waURL(s))}" target="_blank" rel="noopener">${r.shared_at?'واتساب':'شارك على واتساب'}</a>` : ''); })()}
       ${(isAdmin && s.status!=='done' && s.status!=='moved')?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">نقل</button>`:''}
       ${r?`<span class="badge done">${ATT[r.attendance]}</span>`:''}
     </div></div>`;
@@ -925,6 +935,25 @@ function missedReport(s){
   if(s.session_date < today()) return true;
   if(s.session_date === today()){ const now=new Date(); const p=(s.session_time||'00:00').split(':').map(Number); return (p[0]*60+p[1]) < (now.getHours()*60+now.getMinutes()); }
   return false;
+}
+function waNum(p){ return String(p||'').replace(/[^0-9]/g,''); }
+function reportText(s){
+  const r = RP(s) || {};
+  const L = ['أكاديمية أثر — تقرير حصة',
+    'الطالب: ' + (s.student?.full_name || ''),
+    'التاريخ: ' + s.session_date + ' · ' + ftime(s.session_time),
+    'الحضور: ' + (ATT[r.attendance] || '')];
+  if(r.rating) L.push('التقييم: ' + '⭐'.repeat(r.rating));
+  if(r.actual_duration_min) L.push('المدة: ' + r.actual_duration_min + ' دقيقة');
+  L.push('ما تم تغطيته: ' + (r.covered || '—'));
+  L.push('الواجب: ' + (r.homework || '—'));
+  if(r.notes) L.push('ملاحظات: ' + r.notes);
+  return L.join('\n');
+}
+function waURL(s){
+  const num = waNum(s.student?.parent?.whatsapp);
+  const txt = encodeURIComponent(reportText(s));
+  return num ? 'https://wa.me/' + num + '?text=' + txt : 'https://api.whatsapp.com/send?text=' + txt;
 }
 function sessStart(s){ const [y,m,d]=s.session_date.split('-').map(Number); const [hh,mm]=(s.session_time||'00:00').split(':').map(Number); return new Date(y,m-1,d,hh,mm); }
 function opensAt(s){ return new Date(sessStart(s).getTime() - 6*3600*1000); }
@@ -975,7 +1004,7 @@ async function viewMy(V){
   V.innerHTML = '<div class="empty">جار التحميل...</div>';
   const from = S.myFrom || today(), to = S.myTo || from;
   const { data, error } = await sb.from('sessions')
-    .select('*,student:students(full_name),report:session_reports(*)')
+    .select('*,student:students(full_name,parent:parents!students_parent_id_fkey(full_name,whatsapp)),report:session_reports(*)')
     .gte('session_date',from).lte('session_date',to).order('session_date').order('session_time').limit(1000);
   if(error) return err(error);
   const rows = data||[];
@@ -1032,6 +1061,7 @@ app.addEventListener('click', async e=>{
     else if(a==='pay-del'){ if(confirm('حذف هذه الدفعة؟')){ const {error}=await sb.from('package_payments').delete().eq('id',id); if(error) err(error); else { toast('تم الحذف'); openPaymentsModal(el.dataset.sid); if(S.route==='#/packages') render(); } } }
     else if(a==='pkg-edit') openPackageModal(id);
     else if(a==='sess-move') openMoveModal(id);
+    else if(a==='share-report') markShared(id);
     else if(a==='teacher-students') openTeacherStudents(id);
     else if(a==='teacher-account') openTeacherAccount(id);
     else if(a==='srange'){ S.sFrom=el.dataset.f; S.sTo=el.dataset.t; render(); }

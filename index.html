@@ -910,7 +910,7 @@ function sessRowHTML(s, canReport){
     <div class="flex mt">
       ${(()=>{ const gate = isAdmin || teacherCanAct(s);
         const dead = (s.status==='moved' || s.status==='cancelled');
-        return (s.meeting_link ? (gate ? `<a class="btn sm gold" href="${esc(s.meeting_link)}" target="_blank" rel="noopener">دخول الحصة</a>` : '') : '')
+        return (s.meeting_link && !dead ? (gate ? `<a class="btn sm gold" href="${esc(s.meeting_link)}" target="_blank" rel="noopener">دخول الحصة</a>` : '') : '')
           + (canReport ? (r ? `<button class="btn sm ghost" data-action="student-reports" data-id="${s.student_id}">التقارير</button>`
               : (dead ? ''
                  : (canWriteReport(s) ? (gate ? `<button class="btn sm" data-action="report-open" data-id="${s.id}">${s.report_reopened?'تسجيل التقرير':'كتابة التقرير'}</button>` : '')

@@ -357,6 +357,7 @@ async function openParentModal(id){
 
 /* ================= SESSIONS WEEK ================= */
 async function viewSessions(V){
+  if(S.sFrom) return viewSessionsRange(V);
   V.innerHTML = '<div class="empty">جار التحميل...</div>';
   const ws = weekStart(S.weekOff), we = new Date(ws); we.setDate(we.getDate()+6);
   let qy = sb.from('sessions').select('*,student:students(full_name),teacher:profiles!sessions_teacher_id_fkey(first_name,last_name)')
@@ -379,6 +380,7 @@ async function viewSessions(V){
       <select id="fTeacher" style="width:auto"><option value="">كل المعلمين</option>${(teachers||[]).map(t=>`<option value="${t.id}" ${S.sessTeacher===t.id?'selected':''}>${esc(t.first_name)}</option>`).join('')}</select>
       <select id="fStatus" style="width:auto"><option value="">كل الحالات</option>${Object.entries(SESS_STATUS).map(([k,v])=>`<option value="${k}" ${S.sessStatus===k?'selected':''}>${v}</option>`).join('')}</select>
     </div></div>
+    <div class="flex mb" style="flex-wrap:wrap;gap:6px"><b class="muted">عرض أيام محددة:</b>${presetsHTML('srange')}</div>
     <div class="week">
         ${DAYS.map(d=>{
       let dd = null;
@@ -403,33 +405,6 @@ async function viewSessions(V){
 
 
 /* ================= TEACHER PORTAL ================= */
-async function viewMy(V){
-  V.innerHTML = '<div class="empty">جار التحميل...</div>';
-  const t = today();
-  const { data: todays, error } = await sb.from('sessions')
-    .select('*,student:students(full_name),report:session_reports(*)')
-    .eq('session_date',t).order('session_time');
-  if(error) return err(error);
-  const in14 = new Date(); in14.setDate(in14.getDate()+14);
-  const { data: upcoming } = await sb.from('sessions')
-    .select('*,student:students(full_name)').gt('session_date',t).lte('session_date',dstr(in14)).order('session_date').order('session_time').limit(30);
-  V.innerHTML = `
-  <div class="panel"><h3>حصص اليوم (${(todays||[]).length})</h3>
-    ${(todays||[]).length? todays.map(s=>{ const r=RP(s); return `
-      <div class="sess" style="padding:12px">
-        <div class="flex between">
-          <div><span class="t" style="font-size:16px">${ftime(s.session_time)}</span> · <b>${esc(s.student?.full_name)}</b> · ${s.duration_min} دقيقة</div>
-          <span class="badge ${s.status}">${SESS_STATUS[s.status]}</span>
-        </div>
-        <div class="flex mt">
-          ${s.meeting_link?`<a class="btn sm gold" href="${esc(s.meeting_link)}" target="_blank" rel="noopener">دخول الحصة</a>`:''}
-          <button class="btn sm ${r?'ghost':''}" data-action="report-open" data-id="${s.id}">${r?'عرض/تعديل التقرير':'كتابة التقرير'}</button>
-          ${r?`<span class="badge done">تم تسليم التقرير</span>`:''}
-        </div>
-      </div>`; }).join('') : '<div class="empty">لا توجد حصص اليوم</div>'}
-  </div>
-  <div class="panel"><h3>الحصص القادمة (14 يوم)</h3>${sessTable(upcoming||[])}</div>`;
-}
 
 async function openReportModal(sessionId){
   const { data: s, error } = await sb.from('sessions').select('*,student:students(full_name),report:session_reports(*)').eq('id',sessionId).single();
@@ -884,6 +859,80 @@ async function openMoveModal(sid){
   };
 }
 
+/* ===== date range helpers (sessions + teacher portal) ===== */
+function weekRange(off){ const ws = weekStart(off), we = new Date(ws); we.setDate(we.getDate()+6); return [dstr(ws), dstr(we)]; }
+function presetsHTML(act){
+  const t = today(), [w0,w1] = weekRange(0), [n0,n1] = weekRange(1), [p0,p1] = weekRange(-1), mo = t.slice(0,7)+'-01';
+  const P = [['أمس',addDays(t,-1),addDays(t,-1)],['اليوم',t,t],['غدًا',addDays(t,1),addDays(t,1)],
+    ['هذا الأسبوع',w0,w1],['الأسبوع الماضي',p0,p1],['الأسبوع القادم',n0,n1],
+    ['آخر 7 أيام',addDays(t,-6),t],['القادم 7 أيام',t,addDays(t,6)],['هذا الشهر',mo,addDays(addDays(mo,32).slice(0,7)+'-01',-1)]];
+  return P.map(p=>`<button class="btn sm ghost" data-action="${act}" data-f="${p[1]}" data-t="${p[2]}">${p[0]}</button>`).join('');
+}
+function sessRowHTML(s, canReport){
+  const r = RP(s), isAdmin = S.profile.role==='admin';
+  return `<div class="sess" style="padding:10px 12px">
+    <div class="flex between"><div><span class="t" style="font-size:15px">${ftime(s.session_time)}</span> · <b>${esc(s.student?.full_name)}</b>
+      ${isAdmin?` · <span class="muted">${esc(s.teacher?nm(s.teacher):'—')}</span>`:''} · ${s.duration_min} دقيقة</div>
+      <span class="badge ${s.status}">${SESS_STATUS[s.status]||s.status}${s.rescheduled?' · منقولة':''}</span></div>
+    <div class="flex mt">
+      ${s.meeting_link?`<a class="btn sm gold" href="${esc(s.meeting_link)}" target="_blank" rel="noopener">دخول الحصة</a>`:''}
+      ${canReport?`<button class="btn sm ${r?'ghost':''}" data-action="report-open" data-id="${s.id}">${r?'عرض/تعديل التقرير':'كتابة التقرير'}</button>`:''}
+      ${(isAdmin && s.status!=='done')?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">نقل</button>`:''}
+      ${r?`<span class="badge done">${ATT[r.attendance]}</span>`:''}
+    </div></div>`;
+}
+function groupedByDay(rows, canReport){
+  if(!rows.length) return '<div class="empty">لا توجد حصص في هذه المدة</div>';
+  const by = {}; rows.forEach(s=>(by[s.session_date]=by[s.session_date]||[]).push(s));
+  return Object.keys(by).sort().map(d=>{ const dn = DAY_SHORT[new Date(d+'T00:00:00').getDay()];
+    return `<h4 style="margin:14px 0 6px;color:var(--green)">${d} · ${dn} <span class="muted">(${by[d].length} حصة)</span></h4>${by[d].map(s=>sessRowHTML(s,canReport)).join('')}`; }).join('');
+}
+function rangeBarHTML(act, from, to, idp){
+  return `<div class="flex mb" style="flex-wrap:wrap;gap:8px"><label style="margin:0">من</label><input id="${idp}From" type="date" style="width:auto" value="${from}">
+    <label style="margin:0">إلى</label><input id="${idp}To" type="date" style="width:auto" value="${to}"></div>
+    <div class="flex mb" style="flex-wrap:wrap;gap:6px">${presetsHTML(act)}</div>`;
+}
+function wireRange(idp, setFn){
+  const go = ()=>{ let f = document.getElementById(idp+'From').value||today(), t = document.getElementById(idp+'To').value||f; if(t<f) t=f; setFn(f,t); render(); };
+  document.getElementById(idp+'From').onchange = go; document.getElementById(idp+'To').onchange = go;
+}
+
+async function viewSessionsRange(V){
+  V.innerHTML = '<div class="empty">جار التحميل...</div>';
+  let qy = sb.from('sessions').select('*,student:students(full_name),teacher:profiles!sessions_teacher_id_fkey(first_name,last_name),report:session_reports(*)')
+    .gte('session_date',S.sFrom).lte('session_date',S.sTo).order('session_date').order('session_time').limit(1000);
+  if(S.sessTeacher) qy = qy.eq('teacher_id',S.sessTeacher);
+  if(S.sessStatus) qy = qy.eq('status',S.sessStatus);
+  const { data, error } = await qy; if(error) return err(error);
+  const isAdmin = S.profile.role==='admin';
+  const { data: teachers } = isAdmin ? await sb.from('profiles').select('id,first_name,last_name').eq('role','teacher') : { data: [] };
+  V.innerHTML = `<div class="panel">
+    <div class="flex between mb"><h3 style="margin:0">الحصص من ${S.sFrom} إلى ${S.sTo} (${(data||[]).length})</h3>
+      <button class="btn sm" data-action="srange-off">عرض جدول الأسبوع</button></div>
+    ${rangeBarHTML('srange',S.sFrom,S.sTo,'sr')}
+    <div class="flex mb">${isAdmin?`<select id="fTeacher" style="width:auto"><option value="">كل المعلمين</option>${(teachers||[]).map(t=>`<option value="${t.id}" ${S.sessTeacher===t.id?'selected':''}>${esc(t.first_name)}</option>`).join('')}</select>`:''}
+      <select id="fStatus" style="width:auto"><option value="">كل الحالات</option>${Object.entries(SESS_STATUS).map(([k,v])=>`<option value="${k}" ${S.sessStatus===k?'selected':''}>${v}</option>`).join('')}</select></div>
+    ${groupedByDay(data||[], true)}</div>`;
+  wireRange('sr',(f,t)=>{ S.sFrom=f; S.sTo=t; });
+  const ft = document.getElementById('fTeacher'); if(ft) ft.onchange = e=>{ S.sessTeacher = e.target.value; render(); };
+  document.getElementById('fStatus').onchange = e=>{ S.sessStatus = e.target.value; render(); };
+}
+
+/* ================= TEACHER PORTAL (date range) ================= */
+async function viewMy(V){
+  V.innerHTML = '<div class="empty">جار التحميل...</div>';
+  const from = S.myFrom || today(), to = S.myTo || from;
+  const { data, error } = await sb.from('sessions')
+    .select('*,student:students(full_name),report:session_reports(*)')
+    .gte('session_date',from).lte('session_date',to).order('session_date').order('session_time').limit(1000);
+  if(error) return err(error);
+  const rows = data||[];
+  V.innerHTML = `<div class="panel"><h3>${from===to?(from===today()?'حصص اليوم':'حصص يوم '+from):'حصص من '+from+' إلى '+to} (${rows.length})</h3>
+    ${rangeBarHTML('myrange',from,to,'my')}
+    ${groupedByDay(rows, true)}</div>`;
+  wireRange('my',(f,t)=>{ S.myFrom=f; S.myTo=t; });
+}
+
 /* ================= MODAL / ACTIONS ================= */
 function openModal(html, wide){
   closeModal();
@@ -919,6 +968,9 @@ app.addEventListener('click', async e=>{
     else if(a==='sess-move') openMoveModal(id);
     else if(a==='teacher-students') openTeacherStudents(id);
     else if(a==='teacher-account') openTeacherAccount(id);
+    else if(a==='srange'){ S.sFrom=el.dataset.f; S.sTo=el.dataset.t; render(); }
+    else if(a==='srange-off'){ S.sFrom=null; S.sTo=null; render(); }
+    else if(a==='myrange'){ S.myFrom=el.dataset.f; S.myTo=el.dataset.t; render(); }
     else if(a==='range'){ S.dFrom=el.dataset.f; S.dTo=el.dataset.t; render(); }
     else if(a==='report-open') openReportModal(id);
     else if(a==='notif-read'){ await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('id',id); render(); }

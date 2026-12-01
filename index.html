@@ -206,7 +206,7 @@ window.addEventListener('hashchange', ()=>{ S.route = location.hash || '#/'; ren
 
 function navItems(){
   if(S.profile?.role === 'teacher') return [
-    ['#/my','حصصي'],['#/my-students','طلابي'],['#/my-account','حسابي'],['#/sessions','جدول الأسبوع'],['#/notifications','الإشعارات']];
+    ['#/my','حصصي'],['#/my-reports','📋 تقاريري السابقة'],['#/my-students','طلابي'],['#/my-account','حسابي'],['#/sessions','جدول الأسبوع'],['#/notifications','الإشعارات']];
   return [
     ['#/','الرئيسية'],['#/students','الطلاب'],['#/teachers','المعلمون'],['#/parents','أولياء الأمور'],
     ['#/sessions','الحصص'],['#/daily','التقرير اليومي'],['#/packages','الباقات'],['#/finance','مالية الطلاب'],['#/finance2','مالية الطلاب ٢'],['#/sheet','حسابات الطلاب'],['#/notifications','الإشعارات']];
@@ -228,13 +228,13 @@ function render(){
       <button class="btn sm ghost mt" data-action="logout">تسجيل الخروج</button></div>
   </div>
   <div class="main">
-    <div class="topbar"><h2>${title}</h2><div class="muted">${S.profile.role==='admin'?'حساب مسؤول':'حساب معلم'}</div></div>
+    <div class="topbar"><h2>${title}</h2><div class="flex" style="gap:10px;align-items:center">${S.profile.role==='teacher'?`<a class="btn sm" href="#/my-reports" style="background:#1e7e4b">📋 تقاريري السابقة</a>`:''}<div class="muted">${S.profile.role==='admin'?'حساب مسؤول':'حساب معلم'}</div></div></div>
     <div class="content" id="view"></div>
   </div>`;
   const V = document.getElementById('view');
   ({ '#/':viewDashboard, '#/students':viewStudents, '#/teachers':viewTeachers, '#/parents':viewParents,
      '#/sessions':viewSessions, '#/daily':viewDaily, '#/packages':viewPackages, '#/finance':viewFinance, '#/finance2':viewFinance2, '#/sheet':viewSheet,
-     '#/my':viewMy, '#/my-students':viewMyStudents, '#/my-account':viewMyAccount, '#/notifications':viewNotifs,
+     '#/my':viewMy, '#/my-reports':viewMyReports, '#/my-students':viewMyStudents, '#/my-account':viewMyAccount, '#/notifications':viewNotifs,
      '#/reports':el=>viewStudentReports(el, rSid) }[r] || viewDashboard)(V);
 }
 
@@ -1308,6 +1308,27 @@ async function viewSessionsRange(V){
 }
 
 /* ================= TEACHER PORTAL (date range) ================= */
+async function viewMyReports(V){
+  V.innerHTML = '<div class="empty">جار التحميل...</div>';
+  const { data, error } = await sb.from('sessions')
+    .select('session_date,session_time,duration_min,status,student:students(full_name),report:session_reports(*)')
+    .eq('teacher_id',S.profile.id).order('session_date',{ascending:false}).order('session_time',{ascending:false}).limit(1000);
+  if(error) return err(error);
+  const rows = (data||[]).filter(r=>RP(r));
+  V.innerHTML = `<div class="panel"><h3 style="margin:0">📋 كل تقاريري السابقة (${rows.length})</h3>
+    <div class="muted mb">كل التقارير اللي سجلتها، الأحدث أولاً.</div>
+    ${rows.length ? rows.map(s=>{ const r = RP(s); const ok = r.attendance==='present';
+      return `<div class="sess" style="padding:12px 14px">
+      <div class="flex between"><div><b>${s.session_date} · ${ftime(s.session_time)}</b> · <b>${esc(s.student?.full_name||'')}</b></div>
+        <div class="flex" style="gap:6px">${r.shared_at?'<span class="badge done">اتشاركت</span>':'<span class="badge wait">بانتظار المشاركة</span>'}<span class="badge ${ok?'done':'absent'}">${ATT[r.attendance]}</span></div></div>
+      <div class="muted mt">${r.rating?'⭐'.repeat(r.rating)+' · ':''}${r.actual_duration_min?r.actual_duration_min+' دقيقة':'—'}</div>
+      <div class="mt"><b>ما تم خلال الحلقة:</b> ${esc(repSummary(r)||'—')}</div>
+      <div><b>المطلوب للحصة القادمة:</b> ${esc(hwSummary(r)||'—')}</div>
+      <div><b>ملاحظات لولي الأمر:</b> ${esc(r.notes||'—')}</div></div>`; }).join('')
+      : '<div class="empty">لا توجد تقارير بعد. أول تقرير تسجله هيظهر هنا.</div>'}
+  </div>`;
+}
+
 async function viewMy(V){
   V.innerHTML = '<div class="empty">جار التحميل...</div>';
   const from = S.myFrom || today(), to = S.myTo || from;

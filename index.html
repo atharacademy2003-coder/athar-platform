@@ -407,7 +407,7 @@ async function viewSessions(V){
       return `<div class="daycol ${dstr(dd)===today()?'today':''}"><h4>${d.n}<small>${dstr(dd)}</small></h4>
         ${list.map(s=>`<div class="sess"><span class="t">${ftime(s.session_time)}</span> ${esc(s.student?.full_name)}
           <div class="muted">${esc(s.teacher?.first_name||'')}</div>
-          <div class="flex between mt"><span class="badge ${s.status}">${SESS_STATUS[s.status]}${s.rescheduled?' · منقولة':''}</span>
+          <div class="flex between mt"><span class="badge ${s.status}">${SESS_STATUS[s.status]}</span>
           ${(S.profile.role==='admin' && s.status!=='done' && s.status!=='moved')?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">نقل</button>`:''}
           ${s.meeting_link?`<a href="${esc(s.meeting_link)}" target="_blank" rel="noopener">دخول</a>`:''}</div></div>`).join('')||'<div class="empty" style="padding:8px">—</div>'}
       </div>`; }).join('')}

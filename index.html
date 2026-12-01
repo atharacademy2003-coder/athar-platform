@@ -380,8 +380,7 @@ async function viewSessions(V){
       <select id="fStatus" style="width:auto"><option value="">كل الحالات</option>${Object.entries(SESS_STATUS).map(([k,v])=>`<option value="${k}" ${S.sessStatus===k?'selected':''}>${v}</option>`).join('')}</select>
     </div></div>
     <div class="week">
-    ${DAYS.map(d=>{ const dd = new Date(ws); /* find actual date for this weekday */ return ''; })()}
-    ${DAYS.map(d=>{
+        ${DAYS.map(d=>{
       let dd = null;
       for(let k=0;k<7;k++){ const c = new Date(ws); c.setDate(c.getDate()+k); if(c.getDay()===d.i){ dd = c; break; } }
       const list = byDay[d.i]||[];

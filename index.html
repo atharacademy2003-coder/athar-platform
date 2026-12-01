@@ -616,7 +616,7 @@ async function viewNotifs(V){
 const CUR = {OMR:'ريال عماني',AED:'درهم إماراتي',USD:'دولار أمريكي',EGP:'جنيه مصري'};
 const fm = (n,c)=> (n==null||n==='') ? '—' : Number(n).toLocaleString('en-US',{maximumFractionDigits:2})+' '+(CUR[c]||c||'');
 const addDays = (ds,n)=>{ const d=new Date(ds+'T00:00:00'); d.setDate(d.getDate()+n); return dstr(d); };
-const curOpts = sel => ['OMR','AED','USD'].map(c=>`<option value="${c}" ${sel===c?'selected':''}>${CUR[c]}</option>`).join('');
+const curOpts = sel => ['EGP','OMR','AED','USD'].map(c=>`<option value="${c}" ${sel===c?'selected':''}>${CUR[c]}</option>`).join('');
 const RP = s => Array.isArray(s.report) ? s.report[0] : (s.report||undefined);
 const nm = p => p ? ((p.first_name||'')+' '+(p.last_name||'')).trim() : '—';
 

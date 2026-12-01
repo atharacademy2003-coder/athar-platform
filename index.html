@@ -585,7 +585,12 @@ async function viewFinance2(V){
       html += `<div class="fsec ${k}"><div class="fsech">${t} (${list.length})</div>${list.map(card).join('')||'<div class="muted" style="font-size:10px">—</div>'}</div>`; });
     html += '</div>';
   }
-  html += '</div></div>';
+  html += '</div>';
+  const ud = cards.filter(c=>c.sec==='done' && !c.p.paid);
+  html += `<div class="fsec done" style="margin-top:10px"><div class="fsech">✗ الناس اللي ما دفعتش (${ud.length})</div>
+    <div class="muted" style="font-size:11px;margin-bottom:5px">كل طالب «انتهى» الشهر بتاعه ولم يدفع لسه، من كل الشهور في مكان واحد.</div>
+    ${ud.length ? ud.map(c=>`<span class="payb unpaid" style="margin-left:6px;margin-bottom:4px">✗ ${esc(c.p.student.full_name)} · الشهر (${c.idx})</span>`).join('') : '<span class="payb paid">✓ الكل دفع</span>'}</div>`;
+  html += '</div>';
   V.innerHTML = html;
 }
 

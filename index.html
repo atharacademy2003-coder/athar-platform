@@ -565,7 +565,9 @@ async function viewFinance2(V){
   const bar = (u,T)=>`<div class="pbar">${Array.from({length:T},(_,i)=>`<i class="${i<u?'on':''}"></i>`).join('')}</div>`;
   const card = c=>{ const p=c.p, paid=p.paid;
     const mode = p.student.pay_mode || (c.sec==='start'?'prepaid':'postpaid');
-    const lbl = !paid ? '' : ` <span class="modelbl" role="button" tabindex="0" aria-label="تبديل مقدم مؤخر" data-action="f2-mode" data-sid="${p.student_id}" data-v="${mode}" title="اضغط للتبديل بين مقدم ومؤخر" style="cursor:pointer">(بيدفع ${mode==='postpaid'?'مؤخر':'مقدم'})</span>`;
+    const lbl = !paid ? '' : (c.sec==='start'
+      ? ` <span class="modelbl" role="button" tabindex="0" aria-label="تبديل مقدم مؤخر" data-action="f2-mode" data-sid="${p.student_id}" data-v="${mode}" title="اضغط للتبديل بين مقدم ومؤخر" style="cursor:pointer">(بيدفع ${mode==='postpaid'?'مؤخر':'مقدم'})</span>`
+      : ' <span class="modelbl">(بيدفع مؤخر)</span>');
     return `<div class="fcard">
       <div class="flex between"><span><b>${esc(p.student.full_name)}</b>${lbl}</span>
         <span class="pmarks"><span class="pcr ${paid?'ok':''}" role="button" tabindex="0" aria-label="تسجيل الدفع" title="دفع — اضغط للتسجيل" data-action="f2-paid" data-id="${p.id}" data-v="1" data-price="${p.price||0}" data-cur="${p.currency||''}" style="cursor:pointer">${paid?'✓':''}</span><span class="psq ${!paid?'bad':''}" role="button" tabindex="0" aria-label="لم يدفع" title="لم يدفع — اضغط للإلغاء" data-action="f2-paid" data-id="${p.id}" data-v="0" style="cursor:pointer">${!paid?'✗':''}</span></span></div>

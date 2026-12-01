@@ -119,6 +119,24 @@ tr:hover td{background:#f8faf9}
 .xl tr.xsum td{background:#f2f6f3;font-weight:700}
 .xl tr.xsec td{background:var(--green);color:#fff;font-weight:700;text-align:right}
 .xl td.xm{color:var(--green);font-weight:800}
+
+.fcols{display:flex;gap:12px;overflow-x:auto;align-items:flex-start;padding-bottom:8px}
+.fcol{min-width:235px;flex:0 0 235px;background:#f7faf8;border:1px solid #dde3ea;border-radius:10px;padding:8px}
+.fcolh{font-weight:800;text-align:center;padding:4px 0 8px}
+.fsec{border-radius:8px;padding:6px;margin-bottom:8px;background:#fff;border:1px solid #e5ebf0}
+.fsec .fsech{font-size:11px;font-weight:700;margin-bottom:6px}
+.fsec.start .fsech{color:var(--green)}
+.fsec.near .fsech{color:#b8860b}
+.fsec.done .fsech{color:#777}
+.fcard{border:1px solid #e5ebf0;border-radius:8px;padding:6px 8px;margin-bottom:6px;background:#fff}
+.pbar{display:flex;gap:2px;margin:5px 0 3px}
+.pbar i{flex:1;height:7px;background:#e5ebf0;border-radius:2px}
+.pbar i.on{background:var(--green)}
+.pmarks{white-space:nowrap}
+.psq{display:inline-block;width:11px;height:11px;border:1.5px solid #b9c4bd;border-radius:2px;margin-left:4px;vertical-align:middle}
+.psq.bad{background:var(--danger);border-color:var(--danger)}
+.pcr{display:inline-flex;width:13px;height:13px;border:1.5px solid #b9c4bd;border-radius:50%;align-items:center;justify-content:center;font-size:9px;color:#fff;vertical-align:middle}
+.pcr.ok{background:var(--green);border-color:var(--green)}
 </style>
 </head>
 <body>
@@ -182,7 +200,7 @@ function navItems(){
     ['#/my','حصصي'],['#/my-students','طلابي'],['#/my-account','حسابي'],['#/sessions','جدول الأسبوع'],['#/notifications','الإشعارات']];
   return [
     ['#/','الرئيسية'],['#/students','الطلاب'],['#/teachers','المعلمون'],['#/parents','أولياء الأمور'],
-    ['#/sessions','الحصص'],['#/daily','التقرير اليومي'],['#/packages','الباقات'],['#/finance','مالية الطلاب'],['#/sheet','حسابات الطلاب'],['#/notifications','الإشعارات']];
+    ['#/sessions','الحصص'],['#/daily','التقرير اليومي'],['#/packages','الباقات'],['#/finance','مالية الطلاب'],['#/finance2','مالية الطلاب ٢'],['#/sheet','حسابات الطلاب'],['#/notifications','الإشعارات']];
 }
 
 function render(){
@@ -206,7 +224,7 @@ function render(){
   </div>`;
   const V = document.getElementById('view');
   ({ '#/':viewDashboard, '#/students':viewStudents, '#/teachers':viewTeachers, '#/parents':viewParents,
-     '#/sessions':viewSessions, '#/daily':viewDaily, '#/packages':viewPackages, '#/finance':viewFinance, '#/sheet':viewSheet,
+     '#/sessions':viewSessions, '#/daily':viewDaily, '#/packages':viewPackages, '#/finance':viewFinance, '#/finance2':viewFinance2, '#/sheet':viewSheet,
      '#/my':viewMy, '#/my-students':viewMyStudents, '#/my-account':viewMyAccount, '#/notifications':viewNotifs,
      '#/reports':el=>viewStudentReports(el, rSid) }[r] || viewDashboard)(V);
 }
@@ -512,6 +530,53 @@ async function openFinPayModal(pkgId){
 /* ================= PACKAGES ================= */
 
 /* ================= STUDENTS SHEET (admin accounting) ================= */
+async function viewFinance2(V){
+  V.innerHTML = '<div class="empty">جار التحميل...</div>';
+  const [{ data: pkgs, error }, { data: debits }] = await Promise.all([
+    sb.from('packages').select('*,student:students(full_name,status,pay_mode)').order('started_at',{ascending:true}),
+    sb.from('session_debits').select('package_id') ]);
+  if(error) return err(error);
+  const used = {}; (debits||[]).forEach(d=>used[d.package_id]=(used[d.package_id]||0)+1);
+  const rows = (pkgs||[]).filter(p=>p.student && p.student.status!=='disabled');
+  const perStu = {};
+  rows.forEach(p=>{ (perStu[p.student_id]=perStu[p.student_id]||[]).push(p); });
+  const cards = [];
+  Object.values(perStu).forEach(list=>{
+    list.sort((a,b)=> (a.started_at||'')<(b.started_at||'')?-1:(a.started_at||'')>(b.started_at||'')?1:((a.created_at||'')<(b.created_at||'')?-1:1));
+    list.forEach((p,i)=>{
+      const T = p.total_sessions||1, ur = used[p.id]||0;
+      const near = Math.max(1, T-2);
+      const sec = ur>=T ? 'done' : (ur>=near ? 'near' : 'start');
+      cards.push({ p, idx:i+1, sec, u:Math.min(ur,T), T });
+    });
+  });
+  if(!cards.length){ V.innerHTML='<div class="empty">لا توجد باقات بعد</div>'; return; }
+  const maxIdx = Math.max.apply(null, cards.map(c=>c.idx));
+  const SECS = [['start','بدأ'],['near','على وشك الانتهاء'],['done','انتهى']];
+  const bar = (u,T)=>`<div class="pbar">${Array.from({length:T},(_,i)=>`<i class="${i<u?'on':''}"></i>`).join('')}</div>`;
+  const card = c=>{ const p=c.p, mode=(p.student.pay_mode||p.mode), paid=p.paid;
+    return `<div class="fcard">
+      <div class="flex between"><b>${esc(p.student.full_name)}</b>
+        <span class="pmarks"><span class="psq ${!paid?'bad':''}" title="لم يدفع"></span><span class="pcr ${paid?'ok':''}" title="دفع">${paid?'✓':''}</span></span></div>
+      <div class="muted" style="font-size:10px">(${mode==='postpaid'?'بيدفع مؤخر':'بيدفع مقدم'})${p.superseded_at?' · سجل منتهي':''}</div>
+      ${bar(c.u,c.T)}
+      <div class="muted" style="font-size:10px">${c.u} / ${c.T} حصة${p.price!=null?' · '+fm(p.price,p.currency):''}</div>
+    </div>`; };
+  let html = `<div class="panel">
+    <div class="flex between mb"><h3 style="margin:0">مالية الطلاب ٢</h3></div>
+    <div class="muted mb">كل عمود هو رقم الشهر (الدورة) للطالب: الشهر (1) أول باقة ليه، (2) ثاني باقة… وتحت كل شهر: «بدأ» (قبل آخر حصتين)، «على وشك الانتهاء» (دخل في آخر حصتين)، «انتهى» (اكتملت الباقة). العلامات: ○ دفع · □ لم يدفع.</div>
+    <div class="fcols">`;
+  for(let i=1;i<=maxIdx;i++){
+    const col = cards.filter(c=>c.idx===i);
+    html += `<div class="fcol"><div class="fcolh">الشهر (${i})</div>`;
+    SECS.forEach(([k,t])=>{ const list=col.filter(c=>c.sec===k);
+      html += `<div class="fsec ${k}"><div class="fsech">${t} (${list.length})</div>${list.map(card).join('')||'<div class="muted" style="font-size:10px">—</div>'}</div>`; });
+    html += '</div>';
+  }
+  html += '</div></div>';
+  V.innerHTML = html;
+}
+
 async function viewSheet(V){
   V.innerHTML = '<div class="empty">جار التحميل...</div>';
   const { data: pkgs, error } = await sb.from('packages').select('*,student:students(full_name,status,pay_mode,created_at),payments:package_payments(amount,paid_on)').order('started_at',{ascending:true});

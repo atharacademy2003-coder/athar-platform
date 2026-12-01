@@ -669,7 +669,7 @@ async function markShared(sessionId){
   const { error } = await sb.from('session_reports')
     .update({ shared_at: new Date().toISOString() }).eq('session_id', sessionId).is('shared_at', null);
   if(error){ err(error); return; }
-  toast('تم تسجيل المشاركة — الحصة اتحسبت');
+  closeModal(); toast('تم تسجيل المشاركة — الحصة اتحسبت');
   setTimeout(()=>{ if(document.getElementById('view')) render(); }, 900);
 }
 async function openReportModal(sessionId){
@@ -711,7 +711,15 @@ async function openReportModal(sessionId){
     if(r.id) res = await sb.from('session_reports').update(p).eq('id',r.id);
     else res = await sb.from('session_reports').insert({ ...p, session_id:sessionId, submitted_by:S.profile.id });
     if(res.error) return err(res.error);
-    closeModal(); toast('تم تسليم التقرير'); render();
+    closeModal(); toast('تم حفظ التقرير');
+    if(p.attendance==='absent_excused'){ render(); return; }
+    const { data: s2 } = await sb.from('sessions').select('*,student:students(full_name,parent:parents!students_parent_id_fkey(full_name,whatsapp)),teacher:profiles!sessions_teacher_id_fkey(first_name,last_name),report:session_reports(*)').eq('id',sessionId).single();
+    if(!s2){ render(); return; }
+    openModal(`<h3>✅ تم حفظ التقرير</h3>
+      <p class="mb"><b>الخطوة الأخيرة:</b> دوس على الزرار الأخضر تحت لإرسال التقرير لولي الأمر. الحصة <b>ما بتتحسب</b> ولا بتتخصم من الباقة ولا بيتحسب أجرك غير بعد ما تدوس «شارك على واتساب».</p>
+      <div class="flex mt"><a class="btn" style="background:#25a244;font-size:16px;padding:12px 22px" data-action="share-report" data-id="${sessionId}" href="${esc(waURL(s2))}" target="_blank" rel="noopener">📲 شارك على واتساب</a>
+      <button class="btn ghost" type="button" data-action="modal-close">لاحقًا</button></div>`);
+    render();
   };
 }
 

@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>منصة أثر</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --green:#166b48; --green2:#1d8a5d; --gold:#c9a227; --bg:#f4f6f5; --ink:#1c2b24;
+  --muted:#6b7a72; --line:#e3e8e5; --danger:#c0392b; --warn:#b9770e; --ok:#1e8449; --info:#2471a3;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Tajawal',sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+a{color:var(--green2);text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:14px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#fff;width:100%;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid #1d8a5d33;border-color:var(--green2)}
+label{font-size:13px;font-weight:700;color:var(--muted);display:block;margin-bottom:4px}
+.field{margin-bottom:12px}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.row>.field{flex:1;min-width:140px}
+
+/* login */
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#0f5132,#166b48 55%,#1d8a5d)}
+.login-card{background:#fff;border-radius:18px;padding:36px 32px;width:380px;max-width:92vw;box-shadow:0 18px 60px #0003}
+.login-card h1{color:var(--green);font-size:26px;font-weight:800;text-align:center;margin-bottom:4px}
+.login-card .sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:22px}
+.btn{display:inline-flex;align-items:center;gap:6px;background:var(--green);color:#fff;border:none;border-radius:9px;padding:10px 18px;font-size:14px;font-weight:700}
+.btn:hover{background:var(--green2)}
+.btn.block{width:100%;justify-content:center}
+.btn.ghost{background:#eef3f0;color:var(--green)}
+.btn.gold{background:var(--gold)}
+.btn.sm{padding:5px 10px;font-size:12.5px;border-radius:7px}
+.btn.danger{background:var(--danger)}
+.err{background:#fdecea;color:var(--danger);border-radius:8px;padding:9px 12px;font-size:13px;margin-top:10px}
+
+/* shell */
+.sidebar{position:fixed;top:0;right:0;bottom:0;width:228px;background:var(--green);color:#fff;display:flex;flex-direction:column;z-index:10}
+.sidebar .logo{padding:22px 18px 14px;font-size:22px;font-weight:800;border-bottom:1px solid #ffffff22}
+.sidebar .logo small{display:block;font-size:11px;font-weight:400;color:#d7e9de;margin-top:2px}
+.sidebar nav{padding:12px 10px;flex:1;overflow:auto}
+.sidebar nav a{display:flex;gap:9px;align-items:center;color:#dcefe4;padding:10px 12px;border-radius:9px;font-weight:500;margin-bottom:2px;font-size:14.5px}
+.sidebar nav a.active,.sidebar nav a:hover{background:#ffffff22;color:#fff}
+.sidebar .who{padding:14px;border-top:1px solid #ffffff22;font-size:13px}
+.main{margin-right:228px;min-height:100vh}
+.topbar{background:#fff;border-bottom:1px solid var(--line);padding:13px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5}
+.topbar h2{font-size:18px;font-weight:800}
+.content{padding:22px 24px;max-width:1200px}
+
+/* cards & tables */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card .num{font-size:27px;font-weight:800;color:var(--green)}
+.card .lbl{color:var(--muted);font-size:13px;font-weight:700}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
+.panel h3{font-size:15.5px;font-weight:800;margin-bottom:12px;color:var(--green)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:right;color:var(--muted);font-size:12.5px;padding:8px 10px;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:hover td{background:#f8faf9}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700}
+.badge.scheduled{background:#e8f0fb;color:var(--info)}
+.badge.done{background:#e6f6ec;color:var(--ok)}
+.badge.absent{background:#fdecea;color:var(--danger)}
+.badge.moved{background:#fdf3e0;color:var(--warn)}
+.badge.cancelled{background:#eee;color:#666}
+.badge.active{background:#e6f6ec;color:var(--ok)}
+.badge.paused,.badge.disabled{background:#eee;color:#666}
+.badge.paid{background:#e6f6ec;color:var(--ok)}
+.badge.unpaid{background:#fdecea;color:var(--danger)}
+.badge.prepaid{background:#e8f0fb;color:var(--info)}
+.badge.postpaid{background:#f3e8fb;color:#7d3c98}
+.muted{color:var(--muted);font-size:12.5px}
+.flex{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.mt{margin-top:14px}.mb{margin-bottom:14px}
+
+/* week grid */
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.daycol{background:#fff;border:1px solid var(--line);border-radius:12px;min-height:120px;padding:8px}
+.daycol h4{font-size:13px;color:var(--green);border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:6px;text-align:center}
+.daycol h4 small{display:block;color:var(--muted);font-weight:400;font-size:11px}
+.daycol.today{border-color:var(--green2);box-shadow:0 0 0 2px #1d8a5d33}
+.sess{border:1px solid var(--line);border-radius:9px;padding:7px 8px;margin-bottom:6px;font-size:12.5px;background:#fbfdfc}
+.sess .t{font-weight:800;color:var(--green)}
+
+/* modal */
+.overlay{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-start;justify-content:center;z-index:50;overflow:auto;padding:30px 12px}
+.modal{background:#fff;border-radius:16px;padding:24px;width:560px;max-width:96vw}
+.modal h3{color:var(--green);font-size:17px;font-weight:800;margin-bottom:16px}
+.checks{display:flex;gap:8px;flex-wrap:wrap}
+.checks label{display:flex;gap:5px;align-items:center;background:#f2f6f3;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;font-weight:500;color:var(--ink);margin:0}
+.checks input{width:auto}
+.toast{position:fixed;bottom:20px;right:20px;background:var(--ink);color:#fff;padding:11px 18px;border-radius:10px;font-size:14px;z-index:99;box-shadow:0 6px 20px #0004}
+.secret{background:#fff8e1;border:1px dashed var(--gold);border-radius:10px;padding:12px;font-size:14px;direction:ltr;text-align:center;font-weight:700}
+.empty{color:var(--muted);text-align:center;padding:26px 0;font-size:14px}
+@media(max-width:900px){.sidebar{width:64px}.sidebar .logo,.sidebar nav a span,.sidebar .who .nm{display:none}.main{margin-right:64px}.week{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const SUPA_URL = 'https://nddckuqyynxylskonpqx.supabase.co';
+const SUPA_KEY = 'sb_publishable_ywXiqqUxU4YVjefVJNj-Cw_lAmqMHJC';
+const sb = supabase.createClient(SUPA_URL, SUPA_KEY);
+
+let S = { session:null, profile:null, route:'#/', weekOff:0, dailyDate:null, dailyTeacher:'' , sessTeacher:'', sessStatus:''};
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const app = document.getElementById('app');
+const DAYS = [{i:6,n:'السبت'},{i:0,n:'الأحد'},{i:1,n:'الاثنين'},{i:2,n:'الثلاثاء'},{i:3,n:'الأربعاء'},{i:4,n:'الخميس'},{i:5,n:'الجمعة'}];
+const DAY_SHORT = {0:'أحد',1:'اثنين',2:'ثلاثاء',3:'أربعاء',4:'خميس',5:'جمعة',6:'سبت'};
+const SESS_STATUS = {scheduled:'مجدولة',done:'تمت',absent:'غائب',moved:'مؤجلة',cancelled:'ملغاة'};
+const ATT = {present:'حاضر',absent_excused:'غائب بعذر',absent_unexcused:'غائب بدون عذر'};
+const MODE = {prepaid:'مقدم',postpaid:'مؤخر'};
+const GENDER = {male:'ذكر',female:'أنثى'};
+const pad = n => String(n).padStart(2,'0');
+const dstr = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today = () => dstr(new Date());
+const ftime = t => t ? t.slice(0,5) : '';
+const money = n => (n==null?'—':String(n));
+
+function toast(msg, bad){
+  const t = document.createElement('div'); t.className='toast';
+  if(bad) t.style.background = 'var(--danger)';
+  t.textContent = msg; document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 3200);
+}
+function err(e){ console.error(e); toast(e.message || 'حدث خطأ', true); }
+
+function weekStart(off){
+  const d = new Date(); d.setDate(d.getDate() + off*7);
+  const sinceSat = (d.getDay()+1) % 7;
+  d.setDate(d.getDate() - sinceSat); return d;
+}
+
+async function init(){
+  const { data } = await sb.auth.getSession();
+  S.session = data.session;
+  if(S.session) await loadProfile();
+  render();
+  sb.auth.onAuthStateChange(async (_e, sess)=>{
+    S.session = sess;
+    S.profile = sess ? await fetchProfile() : null;
+    render();
+  });
+}
+async function fetchProfile(){
+  const { data, error } = await sb.from('profiles').select('*').eq('id', S.session.user.id).single();
+  if(error){ err(error); return null; } return data;
+}
+async function loadProfile(){ S.profile = await fetchProfile(); }
+
+window.addEventListener('hashchange', ()=>{ S.route = location.hash || '#/'; render(); });
+
+function navItems(){
+  if(S.profile?.role === 'teacher') return [
+    ['#/my','حصصي'],['#/my-students','طلابي'],['#/sessions','جدول الأسبوع'],['#/notifications','الإشعارات']];
+  return [
+    ['#/','الرئيسية'],['#/students','الطلاب'],['#/teachers','المعلمون'],['#/parents','أولياء الأمور'],
+    ['#/sessions','الحصص'],['#/daily','التقرير اليومي'],['#/packages','الباقات'],['#/notifications','الإشعارات']];
+}
+
+function render(){
+  if(!S.session){ renderLogin(); return; }
+  if(!S.profile){ app.innerHTML = '<div class="empty">جار التحميل...</div>'; return; }
+  let r = S.route;
+  if(r === '#/' && S.profile.role === 'teacher') r = '#/my';
+  const title = (navItems().find(n=>n[0]===r)||['','الرئيسية'])[1];
+  app.innerHTML = `
+  <div class="sidebar">
+    <div class="logo">منصة أثر<small>أكاديمية أثر لتعليم القرآن</small></div>
+    <nav>${navItems().map(n=>`<a href="${n[0]}" class="${n[0]===r?'active':''}"><span>${n[1]}</span></a>`).join('')}</nav>
+    <div class="who"><div class="nm">${esc(S.profile.first_name)} ${esc(S.profile.last_name)} · ${S.profile.role==='admin'?'مسؤول':'معلم'}</div>
+      <button class="btn sm ghost mt" data-action="logout">تسجيل الخروج</button></div>
+  </div>
+  <div class="main">
+    <div class="topbar"><h2>${title}</h2><div class="muted">${S.profile.role==='admin'?'حساب مسؤول':'حساب معلم'}</div></div>
+    <div class="content" id="view"></div>
+  </div>`;
+  const V = document.getElementById('view');
+  ({ '#/':viewDashboard, '#/students':viewStudents, '#/teachers':viewTeachers, '#/parents':viewParents,
+     '#/sessions':viewSessions, '#/daily':viewDaily, '#/packages':viewPackages,
+     '#/my':viewMy, '#/my-students':viewMyStudents, '#/notifications':viewNotifs }[r] || viewDashboard)(V);
+}
+
+function renderLogin(){
+  app.innerHTML = `
+  <div class="login-wrap"><div class="login-card">
+    <h1>منصة أثر</h1>
+    <div class="sub">إدارة أكاديمية أثر لتعليم القرآن الكريم</div>
+    <form id="loginForm">
+      <div class="field"><label>البريد الإلكتروني</label><input name="email" type="email" required autocomplete="username"></div>
+      <div class="field"><label>كلمة المرور</label><input name="password" type="password" required autocomplete="current-password"></div>
+      <button class="btn block" type="submit">دخول</button>
+      <div id="loginErr"></div>
+    </form>
+    <div class="sub mt">نسخة أولى تجريبية · بيانات وهمية للاستعراض</div>
+  </div></div>`;
+  document.getElementById('loginForm').onsubmit = async e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const { error } = await sb.auth.signInWithPassword({ email:f.get('email').trim(), password:f.get('password') });
+    if(error) document.getElementById('loginErr').innerHTML = `<div class="err">بيانات الدخول غير صحيحة</div>`;
+  };
+}
+
+/* ================= DASHBOARD ================= */
+async function viewDashboard(V){
+  V.innerHTML = '<div class="empty">جار التحميل...</div>';
+  const t = today(), mStart = t.slice(0,7)+'-01';
+  const [st, te, todayS, doneM, pkgs, debits] = await Promise.all([
+    sb.from('students').select('id',{count:'exact',head:true}).eq('status','active'),
+    sb.from('profiles').select('id',{count:'exact',head:true}).eq('role','teacher'),
+    sb.from('sessions').select('*,student:students(full_name),teacher:profiles!sessions_teacher_id_fkey(first_name,last_name)').eq('session_date',t).order('session_time'),
+    sb.from('sessions').select('id',{count:'exact',head:true}).eq('status','done').gte('session_date',mStart),
+    sb.from('packages').select('*,student:students(full_name)').eq('active',true),
+    sb.from('session_debits').select('package_id'),
+  ]);
+  const used = {}; (debits.data||[]).forEach(d=>used[d.package_id]=(used[d.package_id]||0)+1);
+  const packs = (pkgs.data||[]).map(p=>({...p, remaining: p.total_sessions-(used[p.id]||0)}));
+  const low = packs.filter(p=>p.remaining<=2), unpaid = packs.filter(p=>!p.paid);
+  V.innerHTML = `
+  <div class="cards">
+    <div class="card"><div class="num">${st.count??0}</div><div class="lbl">طالب نشط</div></div>
+    <div class="card"><div class="num">${te.count??0}</div><div class="lbl">معلم</div></div>
+    <div class="card"><div class="num">${(todayS.data||[]).length}</div><div class="lbl">حصص اليوم</div></div>
+    <div class="card"><div class="num">${doneM.count??0}</div><div class="lbl">حصة منفذة هذا الشهر</div></div>
+  </div>
+  <div class="panel"><h3>حصص اليوم</h3>${sessTable(todayS.data||[], false)}</div>
+  <div class="row" style="align-items:flex-start">
+    <div class="panel" style="flex:1;min-width:280px"><h3>باقات على وشك الانتهاء</h3>
+      ${low.length?`<table>${low.map(p=>`<tr><td>${esc(p.student?.full_name)}</td><td>متبقي ${p.remaining}</td><td><span class="badge ${p.paid?'paid':'unpaid'}">${p.paid?'مدفوعة':'غير مدفوعة'}</span></td></tr>`).join('')}</table>`:'<div class="empty">لا توجد</div>'}
+    </div>
+    <div class="panel" style="flex:1;min-width:280px"><h3>باقات غير مدفوعة</h3>
+      ${unpaid.length?`<table>${unpaid.map(p=>`<tr><td>${esc(p.student?.full_name)}</td><td><span class="badge ${p.mode}">${MODE[p.mode]}</span></td><td>${p.total_sessions} حصة</td></tr>`).join('')}</table>`:'<div class="empty">لا توجد</div>'}
+    </div>
+  </div>`;
+}
+
+function sessTable(rows, showDate=true){
+  if(!rows.length) return '<div class="empty">لا توجد حصص</div>';
+  return `<table><tr>${showDate?'<th>التاريخ</th>':''}<th>الوقت</th><th>الطالب</th><th>المعلم</th><th>الحالة</th><th></th></tr>
+  ${rows.map(s=>`<tr>${showDate?`<td>${s.session_date}</td>`:''}<td>${ftime(s.session_time)}</td>
+    <td>${esc(s.student?.full_name)}</td><td>${esc(s.teacher? s.teacher.first_name+' '+s.teacher.last_name : '—')}</td>
+    <td><span class="badge ${s.status}">${SESS_STATUS[s.status]||s.status}</span></td>
+    <td>${s.meeting_link?`<a class="btn sm ghost" href="${esc(s.meeting_link)}" target="_blank" rel="noopener">دخول</a>`:''}</td></tr>`).join('')}</table>`;
+}
+
+/* ================= STUDENTS ================= */
+async function viewStudents(V){
+  V.innerHTML = '<div class="empty">جار التحميل...</div>';
+  const { data, error } = await sb.from('students')
+    .select('*,teacher:profiles!students_teacher_id_fkey(first_name,last_name),parent:parents(full_name)')
+    .order('created_at',{ascending:false});
+  if(error) return err(error);
+  const isAdmin = S.profile.role==='admin';
+  V.innerHTML = `
+  <div class="panel">
+    <div class="flex between mb"><h3 style="margin:0">الطلاب (${data.length})</h3>
+      ${isAdmin?'<button class="btn" data-action="student-add">+ إضافة طالب</button>':''}</div>
+    ${data.length?`<table><tr><th>الاسم</th><th>النوع</th><th>البلد</th><th>المعلم</th><th>ولي الأمر</th><th>الموعد الأسبوعي</th><th>الحالة</th>${isAdmin?'<th></th>':''}</tr>
+    ${data.map(s=>`<tr>
+      <td><b>${esc(s.full_name)}</b></td><td>${GENDER[s.gender]||'—'}</td><td>${esc(s.country||'—')}</td>
+      <td>${s.teacher?esc(s.teacher.first_name+' '+s.teacher.last_name):'—'}</td>
+      <td>${esc(s.parent?.full_name||'—')}</td>
+      <td class="muted">${(s.weekdays||[]).map(d=>DAY_SHORT[d]).join('، ')} ${ftime(s.session_time)}</td>
+      <td><span class="badge ${s.status}">${{active:'نشط',paused:'موقوف',disabled:'معطل'}[s.status]}</span></td>
+      ${isAdmin?`<td><button class="btn sm ghost" data-action="student-edit" data-id="${s.id}">تعديل</button></td>`:''}
+    </tr>`).join('')}</table>`:'<div class="empty">لا يوجد طلاب بعد</div>'}
+  </div>`;
+}
+
+async function openStudentModal(id){
+  const [{ data: teachers }, { data: parents }] = await Promise.all([
+    sb.from('profiles').select('id,first_name,last_name').eq('role','teacher').eq('status','active'),
+    sb.from('parents').select('id,full_name').eq('status','active') ]);
+  let s = { weekdays:[], duration_min:60, status:'active', gender:'male', meeting_platform:'zoom' };
+  if(id){ const { data, error } = await sb.from('students').select('*').eq('id',id).single(); if(error) return err(error); s = data; }
+  openModal(`
+  <h3>${id?'تعديل طالب':'إضافة طالب'}</h3>
+  <form id="stForm">
+    <div class="row">
+      <div class="field"><label>الاسم الكامل *</label><input name="full_name" required value="${esc(s.full_name||'')}"></div>
+      <div class="field"><label>النوع</label><select name="gender">${['male','female'].map(g=>`<option value="${g}" ${s.gender===g?'selected':''}>${GENDER[g]}</option>`).join('')}</select></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>البلد</label><input name="country" value="${esc(s.country||'')}"></div>
+      <div class="field"><label>واتساب</label><input name="whatsapp" value="${esc(s.whatsapp||'')}"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>ولي الأمر</label><select name="parent_id"><option value="">—</option>${(parents||[]).map(p=>`<option value="${p.id}" ${s.parent_id===p.id?'selected':''}>${esc(p.full_name)}</option>`).join('')}</select></div>
+      <div class="field"><label>المعلم</label><select name="teacher_id"><option value="">—</option>${(teachers||[]).map(t=>`<option value="${t.id}" ${s.teacher_id===t.id?'selected':''}>${esc(t.first_name+' '+t.last_name)}</option>`).join('')}</select></div>
+    </div>
+    <div class="field"><label>أيام الحصص الأسبوعية</label><div class="checks">
+      ${DAYS.map(d=>`<label><input type="checkbox" name="wd" value="${d.i}" ${(s.weekdays||[]).includes(d.i)?'checked':''}>${d.n}</label>`).join('')}
+    </div></div>
+    <div class="row">
+      <div class="field"><label>وقت الحصة</label><input name="session_time" type="time" value="${ftime(s.session_time)}"></div>
+      <div class="field"><label>المدة (دقيقة)</label><input name="duration_min" type="number" min="15" step="15" value="${s.duration_min||60}"></div>
+      <div class="field"><label>تاريخ البدء</label><input name="start_date" type="date" value="${s.start_date||today()}"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>منصة الاجتماع</label><select name="meeting_platform">${['zoom','meet','teams','other'].map(m=>`<option ${s.meeting_platform===m?'selected':''}>${m}</option>`).join('')}</select></div>
+      <div class="field"><label>رابط الاجتماع</label><input name="meeting_link" dir="ltr" value="${esc(s.meeting_link||'')}"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>مستوى التلاوة</label><input name="quran_recitation_level" value="${esc(s.quran_recitation_level||'')}"></div>
+      <div class="field"><label>مستوى التجويد</label><input name="quran_tajweed_level" value="${esc(s.quran_tajweed_level||'')}"></div>
+      <div class="field"><label>مستوى الحفظ</label><input name="quran_hifz_level" value="${esc(s.quran_hifz_level||'')}"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>الحالة</label><select name="status">${['active','paused','disabled'].map(x=>`<option value="${x}" ${s.status===x?'selected':''}>${{active:'نشط',paused:'موقوف',disabled:'معطل'}[x]}</option>`).join('')}</select></div>
+      <div class="field"><label>ملاحظات</label><input name="notes" value="${esc(s.notes||'')}"></div>
+    </div>
+    <div class="flex mt"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div>
+  </form>`);
+  document.getElementById('stForm').onsubmit = async e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const wd = f.getAll('wd').map(Number);
+    const p = {
+      full_name:f.get('full_name').trim(), gender:f.get('gender'), country:f.get('country')||null,
+      whatsapp:f.get('whatsapp')||null, parent_id:f.get('parent_id')||null, teacher_id:f.get('teacher_id')||null,
+      weekdays:wd, session_time:f.get('session_time')||null, duration_min:+f.get('duration_min')||60,
+      start_date:f.get('start_date')||null, meeting_platform:f.get('meeting_platform')||null,
+      meeting_link:f.get('meeting_link')||null, quran_recitation_level:f.get('quran_recitation_level')||null,
+      quran_tajweed_level:f.get('quran_tajweed_level')||null, quran_hifz_level:f.get('quran_hifz_level')||null,
+      notes:f.get('notes')||null, status:f.get('status') };
+    const { error } = id ? await sb.from('students').update(p).eq('id',id) : await sb.from('students').insert(p);
+    if(error) return err(error);
+    closeModal(); toast('تم الحفظ'); render();
+  };
+}
+
+/* ================= TEACHERS ================= */
+async function viewTeachers(V){
+  V.innerHTML = '<div class="empty">جار التحميل...</div>';
+  const { data, error } = await sb.from('profiles').select('*,teachers(*)').eq('role','teacher').order('created_at');
+  if(error) return err(error);
+  const { data: studs } = await sb.from('students').select('teacher_id').eq('status','active');
+  const cnt = {}; (studs||[]).forEach(s=>{ if(s.teacher_id) cnt[s.teacher_id]=(cnt[s.teacher_id]||0)+1; });
+  V.innerHTML = `
+  <div class="panel">
+    <div class="flex between mb"><h3 style="margin:0">المعلمون (${data.length})</h3>
+      <button class="btn" data-action="teacher-add">+ إضافة معلم</button></div>
+    <table><tr><th>الاسم</th><th>البريد</th><th>النطاق</th><th>أجر الساعة</th><th>الطلاب النشطون</th><th>الحالة</th><th></th></tr>
+    ${data.map(t=>{ const tr = Array.isArray(t.teachers)?t.teachers[0]:t.teachers; return `<tr>
+      <td><b>${esc(t.first_name)} ${esc(t.last_name)}</b></td><td dir="ltr">${esc(t.email||'')}</td>
+      <td>${{boys:'بنين',girls:'بنات',both:'الكل'}[tr?.teaching_scope||'both']}</td>
+      <td>${money(tr?.hourly_rate)} ${tr?.currency||''}</td><td>${cnt[t.id]||0}</td>
+      <td><span class="badge ${t.status}">${t.status==='active'?'نشط':'معطل'}</span></td>
+      <td><button class="btn sm ghost" data-action="teacher-edit" data-id="${t.id}">تعديل</button></td></tr>`; }).join('')}
+    </table>
+  </div>`;
+}
+
+function genPw(){
+  const a = new Uint8Array(9); crypto.getRandomValues(a);
+  return 'Aq' + Array.from(a).map(b=>(b%36).toString(36)).join('').slice(0,10) + '1!';
+}
+
+async function openTeacherModal(id){
+  if(id){
+    const { data: t, error } = await sb.from('profiles').select('*,teachers(*)').eq('id',id).single();
+    if(error) return err(error);
+    const tr = Array.isArray(t.teachers)?t.teachers[0]:t.teachers;
+    openModal(`<h3>تعديل معلم</h3><form id="teForm">
+      <div class="row"><div class="field"><label>الاسم الأول</label><input name="first_name" required value="${esc(t.first_name)}"></div>
+      <div class="field"><label>اسم العائلة</label><input name="last_name" value="${esc(t.last_name||'')}"></div></div>
+      <div class="row"><div class="field"><label>نطاق التدريس</label><select name="teaching_scope">${['boys','girls','both'].map(x=>`<option value="${x}" ${tr?.teaching_scope===x?'selected':''}>${{boys:'بنين',girls:'بنات',both:'الكل'}[x]}</option>`).join('')}</select></div>
+      <div class="field"><label>أجر الساعة</label><input name="hourly_rate" type="number" step="0.5" min="0" value="${tr?.hourly_rate??''}"></div></div>
+      <div class="row"><div class="field"><label>الحالة</label><select name="status"><option value="active" ${t.status==='active'?'selected':''}>نشط</option><option value="disabled" ${t.status==='disabled'?'selected':''}>معطل</option></select></div></div>
+      <div class="flex mt"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div></form>`);
+    document.getElementById('teForm').onsubmit = async e => {
+      e.preventDefault(); const f = new FormData(e.target);
+      const { error:e1 } = await sb.from('profiles').update({first_name:f.get('first_name'),last_name:f.get('last_name'),status:f.get('status')}).eq('id',id);
+      if(e1) return err(e1);
+      const { error:e2 } = await sb.from('teachers').update({teaching_scope:f.get('teaching_scope'),hourly_rate:f.get('hourly_rate')||null}).eq('id',id);
+      if(e2) return err(e2);
+      closeModal(); toast('تم الحفظ'); render();
+    };
+  } else {
+    const pw = genPw();
+    openModal(`<h3>إضافة معلم (حساب دخول جديد)</h3><form id="teForm">
+      <div class="row"><div class="field"><label>الاسم الأول *</label><input name="first_name" required></div>
+      <div class="field"><label>اسم العائلة</label><input name="last_name"></div></div>
+      <div class="row"><div class="field"><label>البريد الإلكتروني *</label><input name="email" type="email" required dir="ltr"></div>
+      <div class="field"><label>النوع</label><select name="gender"><option value="male">ذكر</option><option value="female">أنثى</option></select></div></div>
+      <div class="row"><div class="field"><label>نطاق التدريس</label><select name="teaching_scope"><option value="both">الكل</option><option value="boys">بنين</option><option value="girls">بنات</option></select></div>
+      <div class="field"><label>أجر الساعة</label><input name="hourly_rate" type="number" step="0.5" min="0"></div></div>
+      <div class="field"><label>كلمة مرور مؤقتة (يمكن تغييرها)</label><input name="password" required dir="ltr" value="${pw}"></div>
+      <div class="flex mt"><button class="btn" type="submit">إنشاء الحساب</button><button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div></form>`);
+    document.getElementById('teForm').onsubmit = async e => {
+      e.preventDefault(); const f = new FormData(e.target);
+      const { error } = await sb.rpc('admin_create_user', {
+        p_email:f.get('email'), p_password:f.get('password'), p_role:'teacher',
+        p_first:f.get('first_name'), p_last:f.get('last_name')||'', p_gender:f.get('gender'),
+        p_scope:f.get('teaching_scope'), p_rate:f.get('hourly_rate')||null });
+      if(error) return err(error);
+      openModal(`<h3>تم إنشاء حساب المعلم</h3>
+        <p class="muted mb">انسخ بيانات الدخول وأرسلها للمعلم. لن تظهر كلمة المرور هنا مرة أخرى.</p>
+        <div class="secret">${esc(f.get('email'))}<br>${esc(f.get('password'))}</div>
+        <div class="flex mt"><button class="btn" data-action="modal-close">تم</button></div>`);
+      render();
+    };
+  }
+}
+
+/* ================= PARENTS ================= */
+async function viewParents(V){
+  V.innerHTML = '<div class="empty">جار التحميل...</div>';
+  const { data, error } = await sb.from('parents').select('*,parent_children(student:students(id,full_name))').order('created_at',{ascending:false});
+  if(error) return err(error);
+  V.innerHTML = `
+  <div class="panel">
+    <div class="flex between mb"><h3 style="margin:0">أولياء الأمور (${data.length})</h3>
+      <button class="btn" data-action="parent-add">+ إضافة ولي أمر</button></div>
+    ${data.length?`<table><tr><th>الاسم</th><th>البلد</th><th>واتساب</th><th>الأبناء</th><th>الحالة</th><th></th></tr>
+    ${data.map(p=>`<tr><td><b>${esc(p.full_name)}</b></td><td>${esc(p.country||'—')}</td><td dir="ltr">${esc(p.whatsapp||'—')}</td>
+      <td class="muted">${(p.parent_children||[]).map(c=>esc(c.student?.full_name)).join('، ')||'—'}</td>
+      <td><span class="badge ${p.status}">${p.status==='active'?'نشط':'معطل'}</span></td>
+      <td><button class="btn sm ghost" data-action="parent-edit" data-id="${p.id}">تعديل</button></td></tr>`).join('')}</table>`:'<div class="empty">لا يوجد</div>'}
+  </div>`;
+}
+
+async function openParentModal(id){
+  const { data: studs } = await sb.from('students').select('id,full_name').order('full_name');
+  let p = { status:'active' }, kids = [];
+  if(id){
+    const { data, error } = await sb.from('parents').select('*,parent_children(student_id)').eq('id',id).single();
+    if(error) return err(error);
+    p = data; kids = (data.parent_children||[]).map(c=>c.student_id);
+  }
+  openModal(`<h3>${id?'تعديل ولي أمر':'إضافة ولي أمر'}</h3><form id="paForm">
+    <div class="row"><div class="field"><label>الاسم الكامل *</label><input name="full_name" required value="${esc(p.full_name||'')}"></div>
+    <div class="field"><label>البلد</label><input name="country" value="${esc(p.country||'')}"></div></div>
+    <div class="row"><div class="field"><label>واتساب</label><input name="whatsapp" value="${esc(p.whatsapp||'')}"></div>
+    <div class="field"><label>البريد الإلكتروني</label><input name="email" dir="ltr" value="${esc(p.email||'')}"></div></div>
+    <div class="field"><label>الأبناء</label><div class="checks">
+      ${(studs||[]).map(s=>`<label><input type="checkbox" name="kid" value="${s.id}" ${kids.includes(s.id)?'checked':''}>${esc(s.full_name)}</label>`).join('')||'<span class="muted">لا يوجد طلاب</span>'}
+    </div></div>
+    <div class="flex mt"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div></form>`);
+  document.getElementById('paForm').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target);
+    const p2 = { full_name:f.get('full_name').trim(), country:f.get('country')||null, whatsapp:f.get('whatsapp')||null, email:f.get('email')||null };
+    let pid = id;
+    if(id){ const { error } = await sb.from('parents').update(p2).eq('id',id); if(error) return err(error); }
+    else { const { data, error } = await sb.from('parents').insert(p2).select().single(); if(error) return err(error); pid = data.id; }
+    const sel = f.getAll('kid');
+    await sb.from('parent_children').delete().eq('parent_id',pid);
+    if(sel.length){ const { error } = await sb.from('parent_children').insert(sel.map(sid=>({parent_id:pid,student_id:sid}))); if(error) return err(error); }
+    closeModal(); toast('تم الحفظ'); render();
+  };
+}
+
+/* ================= SESSIONS WEEK ================= */
+async function viewSessions(V){
+  V.innerHTML = '<div class="empty">جار التحميل...</div>';
+  const ws = weekStart(S.weekOff), we = new Date(ws); we.setDate(we.getDate()+6);
+  let qy = sb.from('sessions').select('*,student:students(full_name),teacher:profiles!sessions_teacher_id_fkey(first_name,last_name)')
+    .gte('session_date',dstr(ws)).lte('session_date',dstr(we)).order('session_time');
+  if(S.sessTeacher) qy = qy.eq('teacher_id',S.sessTeacher);
+  if(S.sessStatus) qy = qy.eq('status',S.sessStatus);
+  const { data, error } = await qy;
+  if(error) return err(error);
+  const { data: teachers } = await sb.from('profiles').select('id,first_name,last_name').eq('role','teacher');
+  const byDay = {}; (data||[]).forEach(s=>{ const di = new Date(s.session_date+'T00:00:00').getDay(); (byDay[di]=byDay[di]||[]).push(s); });
+  V.innerHTML = `
+  <div class="panel"><div class="flex between mb">
+    <div class="flex">
+      <button class="btn sm ghost" data-action="week-prev">‹ السابق</button>
+      <b>أسبوع ${dstr(ws)}</b>
+      <button class="btn sm ghost" data-action="week-next">التالي ›</button>
+      ${S.weekOff!==0?'<button class="btn sm ghost" data-action="week-now">هذا الأسبوع</button>':''}
+    </div>
+    <div class="flex">
+      <select id="fTeacher" style="width:auto"><option value="">كل المعلمين</option>${(teachers||[]).map(t=>`<option value="${t.id}" ${S.sessTeacher===t.id?'selected':''}>${esc(t.first_name)}</option>`).join('')}</select>
+      <select id="fStatus" style="width:auto"><option value="">كل الحالات</option>${Object.entries(SESS_STATUS).map(([k,v])=>`<option value="${k}" ${S.sessStatus===k?'selected':''}>${v}</option>`).join('')}</select>
+    </div></div>
+    <div class="week">
+    ${DAYS.map(d=>{ const dd = new Date(ws); /* find actual date for this weekday */ return ''; })()}
+    ${DAYS.map(d=>{
+      let dd = null;
+      for(let k=0;k<7;k++){ const c = new Date(ws); c.setDate(c.getDate()+k); if(c.getDay()===d.i){ dd = c; break; } }
+      const list = byDay[d.i]||[];
+      return `<div class="daycol ${dstr(dd)===today()?'today':''}"><h4>${d.n}<small>${dstr(dd)}</small></h4>
+        ${list.map(s=>`<div class="sess"><span class="t">${ftime(s.session_time)}</span> ${esc(s.student?.full_name)}
+          <div class="muted">${esc(s.teacher?.first_name||'')}</div>
+          <div class="flex between mt"><span class="badge ${s.status}">${SESS_STATUS[s.status]}</span>
+          ${s.meeting_link?`<a href="${esc(s.meeting_link)}" target="_blank" rel="noopener">دخول</a>`:''}</div></div>`).join('')||'<div class="empty" style="padding:8px">—</div>'}
+      </div>`; }).join('')}
+    </div>
+  </div>`;
+  document.getElementById('fTeacher').onchange = e=>{ S.sessTeacher = e.target.value; render(); };
+  document.getElementById('fStatus').onchange = e=>{ S.sessStatus = e.target.value; render(); };
+}
+
+/* ================= DAILY REPORT ================= */
+async function viewDaily(V){
+  const d = S.dailyDate || today();
+  let qy = sb.from('sessions').select('*,student:students(full_name),teacher:profiles!sessions_teacher_id_fkey(first_name,last_name),report:session_reports(*)')
+    .eq('session_date',d).order('session_time');
+  if(S.dailyTeacher) qy = qy.eq('teacher_id',S.dailyTeacher);
+  const { data, error } = await qy;
+  if(error) return err(error);
+  const { data: teachers } = await sb.from('profiles').select('id,first_name,last_name').eq('role','teacher');
+  const rows = data||[];
+  const c = st => rows.filter(r=>r.status===st).length;
+  V.innerHTML = `
+  <div class="panel"><div class="flex between mb">
+    <div class="flex"><label style="margin:0">التاريخ</label><input id="dDate" type="date" style="width:auto" value="${d}">
+      <select id="dTeacher" style="width:auto"><option value="">كل المعلمين</option>${(teachers||[]).map(t=>`<option value="${t.id}" ${S.dailyTeacher===t.id?'selected':''}>${esc(t.first_name)}</option>`).join('')}</select></div>
+    <div class="flex muted">تمت: ${c('done')} · غائب: ${c('absent')} · مجدولة: ${c('scheduled')} · مؤجلة: ${c('moved')}</div>
+  </div>
+  ${rows.length?`<table><tr><th>الوقت</th><th>الطالب</th><th>المعلم</th><th>الحالة</th><th>الحضور</th><th>التقييم</th><th>ما تم تغطيته</th><th>الواجب</th><th>المدة الفعلية</th></tr>
+  ${rows.map(s=>{ const r = (s.report||[])[0]; return `<tr>
+    <td>${ftime(s.session_time)}</td><td>${esc(s.student?.full_name)}</td><td>${esc(s.teacher?.first_name||'')}</td>
+    <td><span class="badge ${s.status}">${SESS_STATUS[s.status]}</span></td>
+    <td>${r?ATT[r.attendance]:'—'}</td><td>${r?.rating? '⭐'.repeat(r.rating):'—'}</td>
+    <td>${esc(r?.covered||'—')}</td><td>${esc(r?.homework||'—')}</td><td>${r?.actual_duration_min? r.actual_duration_min+' د':'—'}</td></tr>`; }).join('')}</table>`:'<div class="empty">لا توجد حصص في هذا اليوم</div>'}
+  </div>`;
+  document.getElementById('dDate').onchange = e=>{ S.dailyDate = e.target.value; render(); };
+  document.getElementById('dTeacher').onchange = e=>{ S.dailyTeacher = e.target.value; render(); };
+}
+
+/* ================= PACKAGES ================= */
+async function viewPackages(V){
+  V.innerHTML = '<div class="empty">جار التحميل...</div>';
+  const [{ data: pkgs, error }, { data: debits }] = await Promise.all([
+    sb.from('packages').select('*,student:students(full_name)').order('created_at',{ascending:false}),
+    sb.from('session_debits').select('package_id') ]);
+  if(error) return err(error);
+  const used = {}; (debits||[]).forEach(d=>used[d.package_id]=(used[d.package_id]||0)+1);
+  V.innerHTML = `
+  <div class="panel">
+    <div class="flex between mb"><h3 style="margin:0">الباقات</h3><button class="btn" data-action="pkg-add">+ باقة جديدة</button></div>
+    <table><tr><th>الطالب</th><th>الإجمالي</th><th>المستخدم</th><th>المتبقي</th><th>الدفع</th><th>مدفوعة؟</th><th>نشطة؟</th><th>بدأت</th></tr>
+    ${(pkgs||[]).map(p=>{ const u = used[p.id]||0, rem = p.total_sessions-u; return `<tr>
+      <td><b>${esc(p.student?.full_name)}</b></td><td>${p.total_sessions}</td><td>${u}</td>
+      <td><b style="color:${rem<=2?'var(--danger)':'var(--green)'}">${rem}</b></td>
+      <td><span class="badge ${p.mode}">${MODE[p.mode]}</span></td>
+      <td><button class="btn sm ${p.paid?'':'danger'}" data-action="pkg-paid" data-id="${p.id}" data-v="${p.paid?0:1}">${p.paid?'مدفوعة':'غير مدفوعة'}</button></td>
+      <td><button class="btn sm ghost" data-action="pkg-active" data-id="${p.id}" data-v="${p.active?0:1}">${p.active?'نشطة':'منتهية'}</button></td>
+      <td class="muted">${p.started_at}</td></tr>`; }).join('')}</table>
+    <div class="muted mt">الحضور والغياب بدون عذر يخصمان من الباقة تلقائيا عند تسليم تقرير الحصة. الغياب بعذر لا يخصم.</div>
+  </div>`;
+}
+
+async function openPackageModal(){
+  const { data: studs } = await sb.from('students').select('id,full_name').eq('status','active').order('full_name');
+  openModal(`<h3>باقة جديدة</h3><form id="pkForm">
+    <div class="field"><label>الطالب</label><select name="student_id">${(studs||[]).map(s=>`<option value="${s.id}">${esc(s.full_name)}</option>`).join('')}</select></div>
+    <div class="row"><div class="field"><label>عدد الحصص</label><input name="total_sessions" type="number" min="1" value="12" required></div>
+    <div class="field"><label>نظام الدفع</label><select name="mode"><option value="prepaid">مقدم</option><option value="postpaid">مؤخر</option></select></div>
+    <div class="field"><label>مدفوعة؟</label><select name="paid"><option value="false">لا</option><option value="true">نعم</option></select></div></div>
+    <div class="flex mt"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div></form>`);
+  document.getElementById('pkForm').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target);
+    const { error } = await sb.from('packages').insert({
+      student_id:f.get('student_id'), total_sessions:+f.get('total_sessions'),
+      mode:f.get('mode'), paid:f.get('paid')==='true' });
+    if(error) return err(error);
+    closeModal(); toast('تمت إضافة الباقة'); render();
+  };
+}
+
+/* ================= TEACHER PORTAL ================= */
+async function viewMy(V){
+  V.innerHTML = '<div class="empty">جار التحميل...</div>';
+  const t = today();
+  const { data: todays, error } = await sb.from('sessions')
+    .select('*,student:students(full_name),report:session_reports(*)')
+    .eq('session_date',t).order('session_time');
+  if(error) return err(error);
+  const in14 = new Date(); in14.setDate(in14.getDate()+14);
+  const { data: upcoming } = await sb.from('sessions')
+    .select('*,student:students(full_name)').gt('session_date',t).lte('session_date',dstr(in14)).order('session_date').order('session_time').limit(30);
+  V.innerHTML = `
+  <div class="panel"><h3>حصص اليوم (${(todays||[]).length})</h3>
+    ${(todays||[]).length? todays.map(s=>{ const r=(s.report||[])[0]; return `
+      <div class="sess" style="padding:12px">
+        <div class="flex between">
+          <div><span class="t" style="font-size:16px">${ftime(s.session_time)}</span> · <b>${esc(s.student?.full_name)}</b> · ${s.duration_min} دقيقة</div>
+          <span class="badge ${s.status}">${SESS_STATUS[s.status]}</span>
+        </div>
+        <div class="flex mt">
+          ${s.meeting_link?`<a class="btn sm gold" href="${esc(s.meeting_link)}" target="_blank" rel="noopener">دخول الحصة</a>`:''}
+          <button class="btn sm ${r?'ghost':''}" data-action="report-open" data-id="${s.id}">${r?'عرض/تعديل التقرير':'كتابة التقرير'}</button>
+          ${r?`<span class="badge done">تم تسليم التقرير</span>`:''}
+        </div>
+      </div>`; }).join('') : '<div class="empty">لا توجد حصص اليوم</div>'}
+  </div>
+  <div class="panel"><h3>الحصص القادمة (14 يوم)</h3>${sessTable(upcoming||[])}</div>`;
+}
+
+async function openReportModal(sessionId){
+  const { data: s, error } = await sb.from('sessions').select('*,student:students(full_name),report:session_reports(*)').eq('id',sessionId).single();
+  if(error) return err(error);
+  const r = (s.report||[])[0] || {};
+  openModal(`<h3>تقرير حصة · ${esc(s.student?.full_name)} · ${s.session_date} ${ftime(s.session_time)}</h3>
+  <form id="rpForm">
+    <div class="field"><label>الحضور *</label><div class="checks">
+      ${Object.entries(ATT).map(([k,v])=>`<label><input type="radio" name="attendance" value="${k}" ${r.attendance===k?'checked':''} required>${v}</label>`).join('')}
+    </div></div>
+    <div class="row">
+      <div class="field"><label>المدة الفعلية (دقيقة)</label><input name="actual_duration_min" type="number" min="5" step="5" value="${r.actual_duration_min||s.duration_min}"></div>
+      <div class="field"><label>التقييم</label><select name="rating"><option value="">—</option>${[1,2,3,4,5].map(n=>`<option ${r.rating===n?'selected':''}>${n}</option>`).join('')}</select></div>
+    </div>
+    <div class="field"><label>ما تم تغطيته</label><input name="covered" value="${esc(r.covered||'')}"></div>
+    <div class="field"><label>الواجب</label><input name="homework" value="${esc(r.homework||'')}"></div>
+    <div class="field"><label>ملاحظات لولي الأمر</label><input name="notes" value="${esc(r.notes||'')}"></div>
+    <div class="field"><label>ملاحظات داخلية (للإدارة فقط)</label><input name="staff_notes" value="${esc(r.staff_notes||'')}"></div>
+    <div class="muted mb">تسليم التقرير يحدّث حالة الحصة ويخصم من الباقة تلقائيا حسب الحضور.</div>
+    <div class="flex"><button class="btn" type="submit">تسليم التقرير</button><button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div>
+  </form>`);
+  document.getElementById('rpForm').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target);
+    const p = { attendance:f.get('attendance'), rating:f.get('rating')?+f.get('rating'):null,
+      covered:f.get('covered')||null, homework:f.get('homework')||null, notes:f.get('notes')||null,
+      staff_notes:f.get('staff_notes')||null, actual_duration_min:+f.get('actual_duration_min')||null };
+    let res;
+    if(r.id) res = await sb.from('session_reports').update(p).eq('id',r.id);
+    else res = await sb.from('session_reports').insert({ ...p, session_id:sessionId, submitted_by:S.profile.id });
+    if(res.error) return err(res.error);
+    closeModal(); toast('تم تسليم التقرير'); render();
+  };
+}
+
+async function viewMyStudents(V){
+  V.innerHTML = '<div class="empty">جار التحميل...</div>';
+  const { data, error } = await sb.from('students').select('*,parent:parents(full_name,whatsapp)').eq('status','active').order('full_name');
+  if(error) return err(error);
+  const { data: pkgs } = await sb.from('packages').select('*').eq('active',true);
+  const { data: debits } = await sb.from('session_debits').select('package_id');
+  const used = {}; (debits||[]).forEach(d=>used[d.package_id]=(used[d.package_id]||0)+1);
+  const pkgOf = {}; (pkgs||[]).forEach(p=>pkgOf[p.student_id]=p.total_sessions-(used[p.id]||0));
+  V.innerHTML = `<div class="panel"><h3>طلابي (${(data||[]).length})</h3>
+  <table><tr><th>الاسم</th><th>الموعد الأسبوعي</th><th>ولي الأمر</th><th>المتبقي من الباقة</th></tr>
+  ${(data||[]).map(s=>`<tr><td><b>${esc(s.full_name)}</b></td>
+    <td class="muted">${(s.weekdays||[]).map(d=>DAY_SHORT[d]).join('، ')} ${ftime(s.session_time)}</td>
+    <td class="muted">${esc(s.parent?.full_name||'—')}</td>
+    <td>${pkgOf[s.id]!=null?`<b>${pkgOf[s.id]}</b> حصة`:'—'}</td></tr>`).join('')}</table></div>`;
+}
+
+/* ================= NOTIFICATIONS ================= */
+async function viewNotifs(V){
+  const { data, error } = await sb.from('notifications').select('*').order('created_at',{ascending:false}).limit(50);
+  if(error) return err(error);
+  V.innerHTML = `<div class="panel"><h3>الإشعارات</h3>
+  ${(data||[]).length? data.map(n=>`<div class="sess" style="opacity:${n.read_at?0.6:1}" data-action="notif-read" data-id="${n.id}">
+    <div class="flex between"><b>${esc(n.title)}</b><span class="muted">${(n.created_at||'').slice(0,10)}</span></div>
+    <div class="muted">${esc(n.body||'')}</div></div>`).join('') : '<div class="empty">لا توجد إشعارات</div>'}
+  </div>`;
+}
+
+/* ================= MODAL / ACTIONS ================= */
+function openModal(html){
+  closeModal();
+  const o = document.createElement('div'); o.className='overlay'; o.id='overlay';
+  o.innerHTML = `<div class="modal">${html}</div>`;
+  document.body.appendChild(o);
+  o.addEventListener('click', e=>{ if(e.target===o) closeModal(); });
+}
+function closeModal(){ document.getElementById('overlay')?.remove(); }
+
+app.addEventListener('click', async e=>{
+  const el = e.target.closest('[data-action]'); if(!el) return;
+  const a = el.dataset.action, id = el.dataset.id;
+  try{
+    if(a==='logout'){ await sb.auth.signOut(); location.hash='#/'; }
+    else if(a==='modal-close') closeModal();
+    else if(a==='student-add') openStudentModal();
+    else if(a==='student-edit') openStudentModal(id);
+    else if(a==='teacher-add') openTeacherModal();
+    else if(a==='teacher-edit') openTeacherModal(id);
+    else if(a==='parent-add') openParentModal();
+    else if(a==='parent-edit') openParentModal(id);
+    else if(a==='pkg-add') openPackageModal();
+    else if(a==='pkg-paid'){ const {error} = await sb.from('packages').update({paid:el.dataset.v==='1'}).eq('id',id); if(error)err(error); else render(); }
+    else if(a==='pkg-active'){ const {error} = await sb.from('packages').update({active:el.dataset.v==='1'}).eq('id',id); if(error)err(error); else render(); }
+    else if(a==='week-prev'){ S.weekOff--; render(); }
+    else if(a==='week-next'){ S.weekOff++; render(); }
+    else if(a==='week-now'){ S.weekOff=0; render(); }
+    else if(a==='report-open') openReportModal(id);
+    else if(a==='notif-read'){ await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('id',id); render(); }
+  }catch(x){ err(x); }
+});
+
+S.route = location.hash || '#/';
+init();
+</script>
+</body>
+</html>

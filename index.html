@@ -312,15 +312,18 @@ async function openTeacherModal(id){
       <div class="field"><label>النوع</label><select name="gender"><option value="male">ذكر</option><option value="female">أنثى</option></select></div></div>
       <div class="row"><div class="field"><label>نطاق التدريس</label><select name="teaching_scope"><option value="both">الكل</option><option value="boys">بنين</option><option value="girls">بنات</option></select></div>
       <div class="field"><label>أجر الساعة (جنيه مصري)</label><input name="hourly_rate" type="number" step="0.5" min="0"></div></div>
+      <div class="row"><div class="field"><label>رابط Zoom الخاص بالمعلم</label><input name="zoom_link" dir="ltr"></div>
+      <div class="field"><label>رابط Meet الخاص بالمعلم</label><input name="meet_link" dir="ltr"></div></div>
       <div class="field"><label>كلمة مرور مؤقتة (يمكن تغييرها)</label><input name="password" required dir="ltr" value="${pw}"></div>
       <div class="flex mt"><button class="btn" type="submit">إنشاء الحساب</button><button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div></form>`);
     document.getElementById('teForm').onsubmit = async e => {
       e.preventDefault(); const f = new FormData(e.target);
-      const { error } = await sb.rpc('admin_create_user', {
+      const { data:newId, error } = await sb.rpc('admin_create_user', {
         p_email:f.get('email'), p_password:f.get('password'), p_role:'teacher',
         p_first:f.get('first_name'), p_last:f.get('last_name')||'', p_gender:f.get('gender'),
         p_scope:f.get('teaching_scope'), p_rate:f.get('hourly_rate')||null });
       if(error) return err(error);
+      if(newId && (f.get('zoom_link')||f.get('meet_link'))) await sb.from('teachers').update({zoom_link:f.get('zoom_link')||null,meet_link:f.get('meet_link')||null}).eq('id',newId);
       openModal(`<h3>تم إنشاء حساب المعلم</h3>
         <p class="muted mb">انسخ بيانات الدخول وأرسلها للمعلم. لن تظهر كلمة المرور هنا مرة أخرى.</p>
         <div class="secret">${esc(f.get('email'))}<br>${esc(f.get('password'))}</div>
@@ -733,7 +736,8 @@ async function viewTeachers(V){
       <td><span class="badge ${t.status}">${t.status==='active'?'نشط':'معطل'}</span></td>
       <td class="flex"><button class="btn sm ghost" data-action="teacher-students" data-id="${t.id}">طلابه</button>
         <button class="btn sm ghost" data-action="teacher-account" data-id="${t.id}">حسابه</button>
-        <button class="btn sm ghost" data-action="teacher-edit" data-id="${t.id}">تعديل</button></td></tr>`; }).join('')}
+        <button class="btn sm ghost" data-action="teacher-edit" data-id="${t.id}">تعديل</button>
+        <button class="btn sm ghost" data-action="teacher-pw" data-id="${t.id}">إعادة تعيين كلمة المرور</button></td></tr>`; }).join('')}
     </table>
   </div>`;
 }
@@ -1063,6 +1067,9 @@ app.addEventListener('click', async e=>{
     else if(a==='student-edit') openStudentModal(id);
     else if(a==='teacher-add') openTeacherModal();
     else if(a==='teacher-edit') openTeacherModal(id);
+    else if(a==='teacher-pw'){ const pw=genPw(); const {data:t}=await sb.from('profiles').select('first_name,email').eq('id',id).single(); if(!confirm('إعادة تعيين كلمة مرور المعلم؟ كلمة المرور القديمة هتتوقف.')) return;
+      const {error}=await sb.rpc('admin_reset_password',{p_user:id,p_password:pw}); if(error) return err(error);
+      openModal(`<h3>كلمة مرور جديدة</h3><p class="muted mb">انسخها وابعتها للمعلم. تظهر مرة واحدة هنا (مش بتتخزن بنص واضح). لو ضاعت اضغط «إعادة تعيين» تاني.</p><div class="secret">${esc(t?.email||'')}<br>${esc(pw)}</div><div class="flex mt"><button class="btn" data-action="modal-close">تم</button></div>`); }
     else if(a==='parent-add') openParentModal();
     else if(a==='parent-edit') openParentModal(id);
     else if(a==='pkg-add') openPackageModal();

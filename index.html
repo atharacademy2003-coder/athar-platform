@@ -388,7 +388,7 @@ async function viewSessions(V){
         ${list.map(s=>`<div class="sess"><span class="t">${ftime(s.session_time)}</span> ${esc(s.student?.full_name)}
           <div class="muted">${esc(s.teacher?.first_name||'')}</div>
           <div class="flex between mt"><span class="badge ${s.status}">${SESS_STATUS[s.status]}${s.rescheduled?' · منقولة':''}</span>
-          ${(S.profile.role==='admin' && s.status==='scheduled')?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">نقل</button>`:''}
+          ${(S.profile.role==='admin' && s.status!=='done')?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">نقل</button>`:''}
           ${s.meeting_link?`<a href="${esc(s.meeting_link)}" target="_blank" rel="noopener">دخول</a>`:''}</div></div>`).join('')||'<div class="empty" style="padding:8px">—</div>'}
       </div>`; }).join('')}
     </div>
@@ -801,12 +801,12 @@ async function viewDaily(V){
     <button class="btn sm ghost" data-action="range" data-f="${addDays(t0,-89)}" data-t="${t0}">آخر 90 يوم</button>
   </div>
   <div class="muted mb">${rows.length} حصة · تمت: ${c('done')} (${(mins/60).toFixed(1)} ساعة) · غائب: ${c('absent')} · مجدولة: ${c('scheduled')} · مؤجلة: ${c('moved')}</div>
-  ${rows.length?`<div style="overflow:auto"><table><tr><th>التاريخ</th><th>الوقت</th><th>الطالب</th><th>المعلم</th><th>الحالة</th><th>الحضور</th><th>التقييم</th><th>ما تم تغطيته</th><th>الواجب</th><th>المدة الفعلية</th></tr>
+  ${rows.length?`<div style="overflow:auto"><table><tr><th>التاريخ</th><th>الوقت</th><th>الطالب</th><th>المعلم</th><th>الحالة</th><th>الحضور</th><th>التقييم</th><th>ما تم تغطيته</th><th>الواجب</th><th>المدة الفعلية</th>${S.profile.role==='admin'?'<th></th>':''}</tr>
   ${rows.map(s=>{ const r = RP(s); return `<tr>
     <td>${s.session_date}</td><td>${ftime(s.session_time)}</td><td>${esc(s.student?.full_name)}</td><td>${esc(s.teacher?.first_name||'')}</td>
     <td><span class="badge ${s.status}">${SESS_STATUS[s.status]}</span>${s.rescheduled?' <span class="muted">(منقولة)</span>':''}</td>
     <td>${r?ATT[r.attendance]:'—'}</td><td>${r?.rating? '⭐'.repeat(r.rating):'—'}</td>
-    <td>${esc(r?.covered||'—')}</td><td>${esc(r?.homework||'—')}</td><td>${r?.actual_duration_min? r.actual_duration_min+' د':'—'}</td></tr>`; }).join('')}</table></div>`:'<div class="empty">لا توجد حصص في هذه المدة</div>'}
+    <td>${esc(r?.covered||'—')}</td><td>${esc(r?.homework||'—')}</td><td>${r?.actual_duration_min? r.actual_duration_min+' د':'—'}</td>${S.profile.role==='admin'?`<td>${s.status!=='done'?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">نقل</button>`:''}</td>`:''}</tr>`; }).join('')}</table></div>`:'<div class="empty">لا توجد حصص في هذه المدة</div>'}
   </div>`;
   const setR = ()=>{ S.dFrom = document.getElementById('dFrom').value||today(); S.dTo = document.getElementById('dTo').value||S.dFrom; if(S.dTo<S.dFrom) S.dTo=S.dFrom; render(); };
   document.getElementById('dFrom').onchange = setR; document.getElementById('dTo').onchange = setR;
@@ -872,7 +872,7 @@ async function openMoveModal(sid){
   const { data: s, error } = await sb.from('sessions').select('*,student:students(full_name),teacher:profiles!sessions_teacher_id_fkey(first_name,last_name)').eq('id',sid).single();
   if(error) return err(error);
   openModal(`<h3>نقل حصة: ${esc(s.student?.full_name)}</h3>
-   <div class="muted mb">الموعد الحالي: ${s.session_date} ${ftime(s.session_time)} · المعلم: ${esc(nm(s.teacher))}. هتظهر الحصة الجديدة للمعلم في اليوم الجديد ويوصله إشعار.</div>
+   <div class="muted mb">الموعد الحالي: ${s.session_date} ${ftime(s.session_time)} · المعلم: ${esc(nm(s.teacher))}. يمكن النقل لأي يوم (حتى اليوم أو يوم فات). هتظهر الحصة الجديدة للمعلم في اليوم الجديد ويوصله إشعار.</div>
    <form id="mvForm"><div class="row"><div class="field"><label>اليوم الجديد *</label><input name="d" type="date" required value="${s.session_date}"></div>
    <div class="field"><label>الموعد الجديد *</label><input name="t" type="time" required value="${ftime(s.session_time)}"></div></div>
    <div class="flex mt"><button class="btn" type="submit">نقل الحصة</button><button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div></form>`);

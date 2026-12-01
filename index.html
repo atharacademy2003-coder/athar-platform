@@ -226,7 +226,7 @@ async function viewDashboard(V){
     sb.from('sessions').select('*,student:students(full_name),teacher:profiles!sessions_teacher_id_fkey(first_name,last_name),report:session_reports(*)')
       .lt('session_date',t).neq('status','cancelled').neq('status','moved').order('session_date',{ascending:false}).order('session_time',{ascending:false}).limit(500),
   ]);
-  const overdue = (odS.data||[]).filter(s=>!RP(s));
+  const overdue = (odS.data||[]).filter(s=>!RP(s) && s.status!=='cancelled' && s.status!=='moved');
   const used = {}; (debits.data||[]).forEach(d=>used[d.package_id]=(used[d.package_id]||0)+1);
   const packs = (pkgs.data||[]).map(p=>({...p, remaining: p.total_sessions-(used[p.id]||0)}));
   const low = packs.filter(p=>p.remaining<=2), unpaid = packs.filter(p=>!p.paid);
@@ -239,12 +239,14 @@ async function viewDashboard(V){
   </div>
   ${overdue.length?`<div class="panel" style="border-right:5px solid var(--danger)">
     <h3 style="color:var(--danger)">حصص من غير تقرير (${overdue.length})</h3>
-    <div class="muted mb">حصص عدّى يومها والمعلم ما سجّلش تقريرها.</div>
+    <div class="muted mb">حصص عدّى يومها والمعلم ما سجّلش تقريرها. لو الحصة مقفولة تقدر تفتحها له من جديد.</div>
     ${overdue.map(s=>`<div class="sess" style="padding:10px 12px">
       <div class="flex between"><div><b>${s.session_date}</b> · ${ftime(s.session_time)} · <b>${esc(s.student?.full_name)}</b>
         <span class="muted"> · ${esc(s.teacher?nm(s.teacher):'—')}</span></div>
-        <span class="badge absent">لم تُسجَّل</span></div>
+        <div class="flex" style="gap:6px"><span class="badge absent">${reportLocked(s)?'لم تُسجَّل · مقفولة':'لم تُسجَّل'}</span>
+        ${s.report_reopened?'<span class="badge prepaid">مفتوحة للتسجيل</span>':''}</div></div>
       <div class="flex mt"><button class="btn sm" data-action="report-open" data-id="${s.id}">تسجيل التقرير</button>
+        ${reportLocked(s)?`<button class="btn sm gold" data-action="reopen-report" data-id="${s.id}">إعادة فتح للتسجيل</button>`:''}
         <button class="btn sm ghost" data-action="student-reports" data-id="${s.student_id}">التقارير</button></div>
     </div>`).join('')}</div>`:''}
   <div class="panel"><h3>حصص اليوم</h3>${sessTable(todayS.data||[], false)}</div>
@@ -903,16 +905,21 @@ function sessRowHTML(s, canReport){
     <div class="flex between"><div><span class="t" style="font-size:15px">${ftime(s.session_time)}</span> · <b>${esc(s.student?.full_name)}</b>
       ${isAdmin?` · <span class="muted">${esc(s.teacher?nm(s.teacher):'—')}</span>`:''} · ${s.duration_min} دقيقة</div>
       <span class="badge ${s.status}">${SESS_STATUS[s.status]||s.status}${s.rescheduled?' · منقولة':''}</span>
-      ${isOverdue(s)?'<span class="badge absent">لم تُسجَّل</span>':''}</div>
+      ${isOverdue(s)?`<span class="badge absent">${reportLocked(s)?'لم تُسجَّل · مقفولة':'لم تُسجَّل'}</span>`:''}
+      ${(s.report_reopened && !RP(s) && isOverdue(s))?'<span class="badge prepaid">مفتوحة للتسجيل</span>':''}</div>
     <div class="flex mt">
       ${s.meeting_link?`<a class="btn sm gold" href="${esc(s.meeting_link)}" target="_blank" rel="noopener">دخول الحصة</a>`:''}
       ${canReport? (r ? `<button class="btn sm ghost" data-action="student-reports" data-id="${s.student_id}">التقارير</button>`
-                     : `<button class="btn sm" data-action="report-open" data-id="${s.id}">كتابة التقرير</button>`) :''}
+                     : (canWriteReport(s) ? `<button class="btn sm" data-action="report-open" data-id="${s.id}">${s.report_reopened?'تسجيل التقرير':'كتابة التقرير'}</button>`
+                        : (isAdmin ? `<button class="btn sm gold" data-action="reopen-report" data-id="${s.id}">إعادة فتح للتسجيل</button>`
+                                   : '<span class="muted">انتهت مدة التسجيل · كلّم الإدارة</span>'))) :''}
       ${(isAdmin && s.status!=='done')?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">نقل</button>`:''}
       ${r?`<span class="badge done">${ATT[r.attendance]}</span>`:''}
     </div></div>`;
 }
 function isOverdue(s){ return s.session_date < today() && !RP(s) && s.status !== 'cancelled' && s.status !== 'moved'; }
+function reportLocked(s){ return !RP(s) && s.session_date < addDays(today(),-1) && !s.report_reopened; }
+function canWriteReport(s){ if(RP(s)) return false; if(S.profile.role === 'admin') return true; return !reportLocked(s); }
 function arCount(n){ return n===1?'حصة واحدة':(n===2?'حصتان':n+' حصص'); }
 function groupedByDay(rows, canReport){
   if(!rows.length) return '<div class="empty">لا توجد حصص في هذه المدة</div>';
@@ -960,14 +967,15 @@ async function viewMy(V){
     .gte('session_date',from).lte('session_date',to).order('session_date').order('session_time').limit(1000);
   if(error) return err(error);
   const rows = data||[];
+  const yest = addDays(today(),-1);
   const { data: odRaw } = await sb.from('sessions')
     .select('*,student:students(full_name),report:session_reports(*)')
     .lt('session_date', today()).neq('status','cancelled').neq('status','moved')
     .order('session_date',{ascending:false}).order('session_time',{ascending:false}).limit(300);
-  const od = (odRaw||[]).filter(s=>!RP(s));
+  const od = (odRaw||[]).filter(s=>!RP(s) && (s.session_date === yest || s.report_reopened));
   V.innerHTML = `${od.length?`<div class="panel" style="border-right:5px solid var(--danger)">
-      <h3 style="color:var(--danger)">تقارير متأخرة (${od.length})</h3>
-      <div class="muted mb">حصص عدّى يومها ولسه ما اتسجلش تقريرها. لازم تسجلها عشان الحصة تتخصم من الباقة صح.</div>
+      <h3 style="color:var(--danger)">حصص لسه ما اتسجلتش (${od.length})</h3>
+      <div class="muted mb">حصة امبارح آخر ميعاد لتسجيلها النهاردة. بعد كده بتتقفل ومش هتقدر تسجلها إلا لو الإدارة فتحتها لك.</div>
       ${od.map(s=>`<div class="sess" style="padding:10px 12px">
         <div class="flex between"><div><b>${s.session_date}</b> · ${ftime(s.session_time)} · <b>${esc(s.student?.full_name)}</b> · ${s.duration_min} دقيقة</div>
           <span class="badge absent">لم تُسجَّل</span></div>
@@ -1019,6 +1027,11 @@ app.addEventListener('click', async e=>{
     else if(a==='myrange'){ S.myFrom=el.dataset.f; S.myTo=el.dataset.t; render(); }
     else if(a==='range'){ S.dFrom=el.dataset.f; S.dTo=el.dataset.t; render(); }
     else if(a==='report-open') openReportModal(id);
+    else if(a==='reopen-report'){
+      const { error } = await sb.from('sessions').update({ report_reopened:true }).eq('id',id);
+      if(error) return err(error);
+      toast('تم فتح الحصة للتسجيل من جديد'); render();
+    }
     else if(a==='notif-read'){ await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('id',id); render(); }
   }catch(x){ err(x); }
 });

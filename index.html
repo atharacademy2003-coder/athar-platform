@@ -103,7 +103,7 @@ tr:hover td{background:#f8faf9}
 .fin2{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}@media(max-width:900px){.fin2{grid-template-columns:1fr}}
 .fcard{border:1px solid #e3e8e5;border-right:5px solid #9fb3a8;border-radius:10px;padding:10px 12px;margin-top:10px;background:#fff}.fcard.red{border-color:#c0392b;border-right-color:#c0392b;background:#fdecea}.fcard.yellow{border-color:#e0a800;border-right-color:#e0a800}.fcard.green{border-color:#2e7d32;border-right-color:#2e7d32}.fcard.old{opacity:.72;background:#f7f9f8;border-style:dashed}
 .chip{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11px;font-weight:700}
-.chip.ok{background:#e3f2e5;color:#2e7d32}.chip.no{background:#fbdcd6;color:#c0392b}.chip.waitc{background:#fff3cd;color:#8a6d00}.chip.oldc{background:#eceff1;color:#607d8b}
+.chip.ok{background:#e3f2e5;color:#2e7d32}.chip.no{background:#fbdcd6;color:#c0392b}.chip.waitc{background:#fff3cd;color:#8a6d00}.chip.oldc{background:#eceff1;color:#607d8b}.chip.monthc{background:#e3edf7;color:#1a5276;font-size:12px}
 .fbar{height:8px;border-radius:4px;background:#e8ece9;margin-top:6px;overflow:hidden}.fbar>i{display:block;height:100%}
 .fh{margin:14px 0 4px;font-weight:700}.fh.red{color:#c0392b}
 .fmonth{display:inline-block;margin:12px 0 2px;padding:3px 12px;border-radius:20px;background:#e7f0ea;color:var(--green);font-size:12.5px;font-weight:800;border:1px solid #cfe0d4}
@@ -442,21 +442,17 @@ async function viewFinance(V){
   V.innerHTML = '<div class="empty">جار التحميل...</div>';
   const [{ data: pkgs, error }, { data: debits }] = await Promise.all([
     sb.from('packages').select('*,student:students(full_name,status),payments:package_payments(amount,paid_on)').or('active.eq.true,superseded_at.not.is.null'),
-    sb.from('session_debits').select('package_id,session:sessions(session_date)') ]);
+    sb.from('session_debits').select('package_id') ]);
   if(error) return err(error);
-  const used = {}, lastD = {};
-  (debits||[]).forEach(d=>{ used[d.package_id]=(used[d.package_id]||0)+1;
-    const sess = Array.isArray(d.session)?d.session[0]:d.session, dt = sess && sess.session_date;
-    if(dt && (!lastD[d.package_id] || dt>lastD[d.package_id])) lastD[d.package_id]=dt; });
+  const used = {}; (debits||[]).forEach(d=>used[d.package_id]=(used[d.package_id]||0)+1);
   const rows = (pkgs||[]).filter(p=>p.student && p.student.status!=='disabled').map(p=>{
     const u = used[p.id]||0, sum = (p.payments||[]).reduce((a,x)=>a+Number(x.amount),0);
     const last = (p.payments||[]).map(x=>x.paid_on).sort().pop();
-    const complete = p.total_sessions>0 && u>=p.total_sessions;
-    const mk = ((complete && lastD[p.id]) ? lastD[p.id] : p.started_at || '').slice(0,7);
+    const mk = (p.started_at || '').slice(0,7);
     return { p, u, T:p.total_sessions, sum, last, mk, due: p.price!=null?Math.max(0,Number(p.price)-sum):null, lv:fLevel(u,p.total_sessions), name:p.student.full_name }; });
   const card = (r, btn) => `<div class="fcard ${r.lv}${r.p.superseded_at?' old':''}"><div class="flex between"><b>${esc(r.name)}</b>
       <span class="badge ${r.lv==='red'?'absent':(r.lv==='yellow'?'wait':'done')}">${r.u} / ${r.T}</span></div>
-    <div class="flex mt" style="gap:4px">${r.p.paid?'<span class="chip ok">✔ دفعت</span>':(r.lv==='red'?'<span class="chip no">لم تُدفع · اكتملت</span>':'<span class="chip waitc">لم تُدفع</span>')}${r.p.superseded_at?'<span class="chip oldc">دورة منتهية</span>':''}</div>
+    <div class="flex mt" style="gap:4px"><span class="chip monthc">${monthLabel(r.mk)}</span>${r.p.paid?'<span class="chip ok">✔ دفعت</span>':(r.lv==='red'?'<span class="chip no">لم تُدفع · اكتملت</span>':'<span class="chip waitc">لم تُدفع</span>')}${r.p.superseded_at?'<span class="chip oldc">دورة منتهية</span>':''}</div>
     <div class="fbar"><i style="width:${Math.min(100,Math.round(r.u/Math.max(1,r.T)*100))}%;background:${{green:'#2e7d32',yellow:'#e0a800',red:'#c0392b'}[r.lv]}"></i></div>
     <div class="muted mt">السعر: ${fm(r.p.price,r.p.currency)} · المدفوع: ${fm(r.sum,r.p.currency)}${r.due!=null?' · المتبقي: <b>'+fm(r.due,r.p.currency)+'</b>':''}${r.last?' · آخر دفعة '+r.last:''}</div>
     ${btn?`<div class="flex mt">${btn}</div>`:''}</div>`;
@@ -473,7 +469,7 @@ async function viewFinance(V){
       <div class="fh red">${alertTitle} (${alert.length})</div>${alert.length?byMonth(alert,btns):'<div class="muted">'+alertNote+'</div>'}
       <div class="fh">لم يدفعوا (${pending.length})</div>${pending.length?byMonth(pending,btns):'<div class="muted">—</div>'}
       <div class="fh" style="color:var(--green)">دفعوا (${paidS.length})</div>${paidS.length?byMonth(paidS,()=> ''):'<div class="muted">—</div>'}</div>`; };
-  V.innerHTML = `<div class="muted mb">العداد بيحسب حصص الباقة النشطة: أخضر لحد ٧٥٪ من الباقة، أصفر بعدها، وأحمر عند اكتمال الباقة. «شهر كامل» = اكتمال حصص الباقة. كل دورة متجمعة تحت اسم شهرها: شهر البداية للي لسه شغالة، وشهر الاكتمال للي خلّصت. أول ما الباقة تكتمل بتتقفل كسجل مالي بحالتها (دفعت/لم تُدفع) وبتبدأ الدورة الجديدة تلقائيا بعدّاد جديد باسم شهرها.</div>
+  V.innerHTML = `<div class="muted mb">العداد بيحسب حصص الباقة النشطة: أخضر لحد ٧٥٪ من الباقة، أصفر بعدها، وأحمر عند اكتمال الباقة. «شهر كامل» = اكتمال حصص الباقة. كل بطاقة عليها اسم شهر الباقة (شهر بدايتها). أول ما الباقة تكتمل بتتقفل كسجل مالي بحالتها (دفعت/لم تُدفع) وبتبدأ الدورة الجديدة تلقائيا بعدّاد جديد وبطاقة جديدة باسم الشهر الجديد.</div>
   <div class="fin2">${col('prepaid','بيدفعوا مقدم','خلّصوا الباقة بدون ما يدفعوا','لا أحد')}${col('postpaid','بيدفعوا مؤخر','لازم أطالبه بالدفع','لا أحد')}</div>`;
 }
 async function openFinPayModal(pkgId){
@@ -772,7 +768,7 @@ async function openPaymentsModal(sid, pkgSel){
   openModal(`<h3>مدفوعات: ${esc(st?.full_name||'')}</h3>
    ${pks.map(p=>{ const sum = paidSum(p), rem = p.price!=null ? Math.max(0,Number(p.price)-sum) : null; return `
    <div class="sess" style="padding:12px">
-     <div class="flex between"><b>باقة ${p.total_sessions} حصة · ${MODE[p.mode]} · بدأت ${p.started_at} ${p.active?'':'(منتهية)'}</b>
+     <div class="flex between"><b>باقة ${p.total_sessions} حصة · ${MODE[p.mode]} · ${monthLabel((p.started_at||'').slice(0,7))} ${p.active?'':'(منتهية)'}</b>
        <span class="badge ${p.paid?'done':'absent'}">${p.paid?'✔ تم الدفع':'غير مكتملة الدفع'}</span></div>
      ${(!p.paid && p.price>0)?`<div class="mt"><button class="btn sm gold" data-action="pay-all" data-id="${p.id}" data-sid="${sid}" data-amt="${Math.max(0,Number(p.price)-sum)}" data-cur="${p.currency}">تم الدفع (تسجيل المتبقي ${fm(Math.max(0,Number(p.price)-sum),p.currency)})</button></div>`:''}
      <div class="mt">السعر: <b>${fm(p.price,p.currency)}</b> · المدفوع: <b>${fm(sum,p.currency)}</b> · المتبقي: <b style="color:${rem>0?'var(--danger)':'var(--green)'}">${fm(rem,p.currency)}</b></div>
@@ -781,7 +777,7 @@ async function openPaymentsModal(sid, pkgSel){
        <td><button class="btn sm danger" data-action="pay-del" data-id="${x.id}" data-sid="${sid}">حذف</button></td></tr>`).join('')}</table>`:'<div class="muted mt">لا توجد دفعات مسجلة</div>'}
    </div>`; }).join('')}
    <form id="payForm" class="mt"><h4>تسجيل دفعة جديدة</h4>
-    <div class="row"><div class="field"><label>الباقة</label><select name="package_id">${pks.map(p=>`<option value="${p.id}" ${p.id===cur.id?'selected':''}>${p.total_sessions} حصة · ${p.started_at} · ${p.currency}</option>`).join('')}</select></div>
+    <div class="row"><div class="field"><label>الباقة</label><select name="package_id">${pks.map(p=>`<option value="${p.id}" ${p.id===cur.id?'selected':''}>${p.total_sessions} حصة · ${monthLabel((p.started_at||'').slice(0,7))} · ${p.currency}</option>`).join('')}</select></div>
     <div class="field"><label>المبلغ *</label><input name="amount" type="number" step="0.01" min="0.01" required></div>
     <div class="field"><label>تاريخ الدفع</label><input name="paid_on" type="date" value="${today()}" required></div></div>
     <div class="row"><div class="field"><label>طريقة الدفع</label><input name="method" placeholder="تحويل بنكي / PayPal ..."></div>
@@ -940,12 +936,12 @@ async function viewPackages(V){
     <div class="flex between mb"><h3 style="margin:0">الباقات</h3><button class="btn" data-action="pkg-add">+ باقة جديدة</button></div>
     ${(()=>{ const by={}; (pkgs||[]).forEach(p=>{ const c=p.currency; by[c]=by[c]||{price:0,paid:0,n:0,done:0}; const sm=(p.payments||[]).reduce((a,x)=>a+Number(x.amount),0); by[c].price+=Number(p.price||0); by[c].paid+=sm; by[c].n++; if(p.paid) by[c].done++; });
       return '<div class="flex mb" style="flex-wrap:wrap;gap:10px">'+Object.keys(by).map(c=>`<div class="sess" style="padding:10px 14px"><b>${CUR[c]||c}</b><div class="muted">${by[c].done} من ${by[c].n} باقات تم دفعها</div><div>المدفوع <b style="color:var(--green)">${fm(by[c].paid,c)}</b> · المتبقي <b style="color:var(--danger)">${fm(Math.max(0,by[c].price-by[c].paid),c)}</b></div></div>`).join('')+'</div>'; })()}
-    <div style="overflow:auto"><table><tr><th>الطالب</th><th>الحصص (مستخدم/إجمالي)</th><th>المتبقي</th><th>الدفع</th><th>السعر</th><th>المدفوع</th><th>المتبقي للدفع</th><th>آخر دفعة</th><th>الحالة</th><th></th></tr>
+    <div style="overflow:auto"><table><tr><th>الطالب</th><th>الشهر</th><th>الحصص (مستخدم/إجمالي)</th><th>المتبقي</th><th>الدفع</th><th>السعر</th><th>المدفوع</th><th>المتبقي للدفع</th><th>آخر دفعة</th><th>الحالة</th><th></th></tr>
     ${(pkgs||[]).map(p=>{ const u = used[p.id]||0, rem = p.total_sessions-u;
       const sum = (p.payments||[]).reduce((a,x)=>a+Number(x.amount),0);
       const last = (p.payments||[]).map(x=>x.paid_on).sort().pop();
       const due = p.price!=null ? Math.max(0,Number(p.price)-sum) : null; return `<tr>
-      <td><b>${esc(p.student?.full_name)}</b></td><td>${u} / ${p.total_sessions}</td>
+      <td><b>${esc(p.student?.full_name)}</b></td><td><span class="chip monthc">${monthLabel((p.started_at||'').slice(0,7))}</span></td><td>${u} / ${p.total_sessions}</td>
       <td><b style="color:${rem<=2?'var(--danger)':'var(--green)'}">${rem}</b></td>
       <td><span class="badge ${p.mode}">${MODE[p.mode]}</span></td>
       <td>${fm(p.price,p.currency)}</td><td>${fm(sum,p.currency)}</td>

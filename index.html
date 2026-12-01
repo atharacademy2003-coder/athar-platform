@@ -905,8 +905,8 @@ function sessRowHTML(s, canReport){
     <div class="flex between"><div><span class="t" style="font-size:15px">${ftime(s.session_time)}</span> · <b>${esc(s.student?.full_name)}</b>
       ${isAdmin?` · <span class="muted">${esc(s.teacher?nm(s.teacher):'—')}</span>`:''} · ${s.duration_min} دقيقة</div>
       <span class="badge ${s.status}">${SESS_STATUS[s.status]||s.status}${s.rescheduled?' · منقولة':''}</span>
-      ${isOverdue(s)?`<span class="badge absent">${reportLocked(s)?'لم تُسجَّل · مقفولة':'لم تُسجَّل'}</span>`:''}
-      ${(s.report_reopened && !RP(s) && isOverdue(s))?'<span class="badge prepaid">مفتوحة للتسجيل</span>':''}</div>
+      ${missedReport(s)?`<span class="badge absent">${reportLocked(s)?'لم تُسجَّل · مقفولة':'لم تُسجَّل'}</span>`:''}
+      ${(s.report_reopened && !RP(s) && missedReport(s))?'<span class="badge prepaid">مفتوحة للتسجيل</span>':''}</div>
     <div class="flex mt">
       ${s.meeting_link?`<a class="btn sm gold" href="${esc(s.meeting_link)}" target="_blank" rel="noopener">دخول الحصة</a>`:''}
       ${canReport? (r ? `<button class="btn sm ghost" data-action="student-reports" data-id="${s.student_id}">التقارير</button>`
@@ -918,6 +918,12 @@ function sessRowHTML(s, canReport){
     </div></div>`;
 }
 function isOverdue(s){ return s.session_date < today() && !RP(s) && s.status !== 'cancelled' && s.status !== 'moved'; }
+function missedReport(s){
+  if(RP(s) || s.status==='cancelled' || s.status==='moved') return false;
+  if(s.session_date < today()) return true;
+  if(s.session_date === today()){ const now=new Date(); const p=(s.session_time||'00:00').split(':').map(Number); return (p[0]*60+p[1]) < (now.getHours()*60+now.getMinutes()); }
+  return false;
+}
 function reportLocked(s){ return !RP(s) && s.session_date < addDays(today(),-1) && !s.report_reopened; }
 function canWriteReport(s){ if(RP(s)) return false; if(S.profile.role === 'admin') return true; return !reportLocked(s); }
 function arCount(n){ return n===1?'حصة واحدة':(n===2?'حصتان':n+' حصص'); }

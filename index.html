@@ -416,7 +416,7 @@ async function viewMy(V){
     .select('*,student:students(full_name)').gt('session_date',t).lte('session_date',dstr(in14)).order('session_date').order('session_time').limit(30);
   V.innerHTML = `
   <div class="panel"><h3>حصص اليوم (${(todays||[]).length})</h3>
-    ${(todays||[]).length? todays.map(s=>{ const r=(s.report||[])[0]; return `
+    ${(todays||[]).length? todays.map(s=>{ const r=RP(s); return `
       <div class="sess" style="padding:12px">
         <div class="flex between">
           <div><span class="t" style="font-size:16px">${ftime(s.session_time)}</span> · <b>${esc(s.student?.full_name)}</b> · ${s.duration_min} دقيقة</div>
@@ -435,7 +435,7 @@ async function viewMy(V){
 async function openReportModal(sessionId){
   const { data: s, error } = await sb.from('sessions').select('*,student:students(full_name),report:session_reports(*)').eq('id',sessionId).single();
   if(error) return err(error);
-  const r = (s.report||[])[0] || {};
+  const r = RP(s) || {};
   openModal(`<h3>تقرير حصة · ${esc(s.student?.full_name)} · ${s.session_date} ${ftime(s.session_time)}</h3>
   <form id="rpForm">
     <div class="field"><label>الحضور *</label><div class="checks">
@@ -497,6 +497,7 @@ const CUR = {OMR:'ريال عماني',AED:'درهم إماراتي',USD:'دول
 const fm = (n,c)=> (n==null||n==='') ? '—' : Number(n).toLocaleString('en-US',{maximumFractionDigits:2})+' '+(CUR[c]||c||'');
 const addDays = (ds,n)=>{ const d=new Date(ds+'T00:00:00'); d.setDate(d.getDate()+n); return dstr(d); };
 const curOpts = sel => ['OMR','AED','USD'].map(c=>`<option value="${c}" ${sel===c?'selected':''}>${CUR[c]}</option>`).join('');
+const RP = s => Array.isArray(s.report) ? s.report[0] : (s.report||undefined);
 const nm = p => p ? ((p.first_name||'')+' '+(p.last_name||'')).trim() : '—';
 
 /* ================= STUDENTS ================= */
@@ -645,12 +646,12 @@ async function openStudentReports(sid){
     .select('session_date,session_time,status,teacher:profiles!sessions_teacher_id_fkey(first_name,last_name),report:session_reports(*)')
     .eq('student_id',sid).order('session_date',{ascending:false}).order('session_time',{ascending:false});
   if(error) return err(error);
-  const rows = (data||[]).filter(r=>(r.report||[])[0]);
-  const att = k => rows.filter(r=>r.report[0].attendance===k).length;
+  const rows = (data||[]).filter(r=>RP(r));
+  const att = k => rows.filter(r=>RP(r).attendance===k).length;
   openModal(`<h3>تقارير الطالب: ${esc(st?.full_name||'')}</h3>
    <div class="muted mb">${rows.length} تقرير · حاضر ${att('present')} · غياب بعذر ${att('absent_excused')} · غياب بدون عذر ${att('absent_unexcused')}</div>
    ${rows.length?`<div style="overflow:auto"><table><tr><th>التاريخ</th><th>المعلم</th><th>الحضور</th><th>التقييم</th><th>ما تم تغطيته</th><th>الواجب</th><th>ملاحظات</th><th>المدة</th></tr>
-   ${rows.map(s=>{ const r=s.report[0]; return `<tr><td>${s.session_date} ${ftime(s.session_time)}</td><td>${esc(nm(s.teacher))}</td>
+   ${rows.map(s=>{ const r=RP(s); return `<tr><td>${s.session_date} ${ftime(s.session_time)}</td><td>${esc(nm(s.teacher))}</td>
     <td>${ATT[r.attendance]}</td><td>${r.rating?'⭐'.repeat(r.rating):'—'}</td><td>${esc(r.covered||'—')}</td><td>${esc(r.homework||'—')}</td>
     <td>${esc(r.notes||'')}${r.staff_notes?`<div class="muted">داخلي: ${esc(r.staff_notes)}</div>`:''}</td><td>${r.actual_duration_min?r.actual_duration_min+' د':'—'}</td></tr>`; }).join('')}</table></div>`
    :'<div class="empty">لا توجد تقارير سابقة لهذا الطالب</div>'}
@@ -745,7 +746,7 @@ async function renderStatement(el, tid, month){
   if(error) return err(error);
   const rate = Number(tr?.hourly_rate||0);
   const done = (ss||[]).filter(s=>s.status==='done');
-  const mins = s => ((s.report||[])[0]?.actual_duration_min) || s.duration_min;
+  const mins = s => (RP(s)?.actual_duration_min) || s.duration_min;
   const totalMin = done.reduce((a,s)=>a+mins(s),0);
   const pay = totalMin/60*rate;
   el.innerHTML = `<div class="flex between mb"><div><b>${esc(nm(t))}</b> · أجر الساعة ${fm(rate,'EGP')}</div>
@@ -780,7 +781,7 @@ async function viewDaily(V){
   const { data: teachers } = await sb.from('profiles').select('id,first_name,last_name').eq('role','teacher');
   const rows = data||[];
   const c = st => rows.filter(r=>r.status===st).length;
-  const mins = rows.filter(r=>r.status==='done').reduce((a,s)=>a+(((s.report||[])[0]?.actual_duration_min)||s.duration_min),0);
+  const mins = rows.filter(r=>r.status==='done').reduce((a,s)=>a+((RP(s)?.actual_duration_min)||s.duration_min),0);
   const t0 = today(), mo = t0.slice(0,7)+'-01';
   const pm = new Date(t0.slice(0,7)+'-01T00:00:00'); pm.setMonth(pm.getMonth()-1);
   const pmStart = dstr(pm), pmEnd = addDays(mo,-1);
@@ -802,7 +803,7 @@ async function viewDaily(V){
   </div>
   <div class="muted mb">${rows.length} حصة · تمت: ${c('done')} (${(mins/60).toFixed(1)} ساعة) · غائب: ${c('absent')} · مجدولة: ${c('scheduled')} · مؤجلة: ${c('moved')}</div>
   ${rows.length?`<div style="overflow:auto"><table><tr><th>التاريخ</th><th>الوقت</th><th>الطالب</th><th>المعلم</th><th>الحالة</th><th>الحضور</th><th>التقييم</th><th>ما تم تغطيته</th><th>الواجب</th><th>المدة الفعلية</th></tr>
-  ${rows.map(s=>{ const r = (s.report||[])[0]; return `<tr>
+  ${rows.map(s=>{ const r = RP(s); return `<tr>
     <td>${s.session_date}</td><td>${ftime(s.session_time)}</td><td>${esc(s.student?.full_name)}</td><td>${esc(s.teacher?.first_name||'')}</td>
     <td><span class="badge ${s.status}">${SESS_STATUS[s.status]}</span>${s.rescheduled?' <span class="muted">(منقولة)</span>':''}</td>
     <td>${r?ATT[r.attendance]:'—'}</td><td>${r?.rating? '⭐'.repeat(r.rating):'—'}</td>

@@ -294,7 +294,7 @@ async function viewDashboard(V){
         ${s.report_reopened?'<span class="badge prepaid">مفتوحة للتسجيل</span>':''}</div></div>
       <div class="flex mt"><button class="btn sm" data-action="report-open" data-id="${s.id}">تسجيل التقرير</button>
         ${reportLocked(s)?`<button class="btn sm gold" data-action="reopen-report" data-id="${s.id}">إعادة فتح للتسجيل</button>`:''}
-        <button class="btn sm ghost" data-action="student-reports" data-id="${s.student_id}">التقارير</button></div>
+        <button class="btn sm ghost" data-action="student-reports" data-id="${s.student_id}">التقارير السابقة</button></div>
     </div>`).join('')}</div>`:''}
   <div class="panel"><h3>حصص اليوم</h3>${sessTable(todayS.data||[], false)}</div>
   <div class="row" style="align-items:flex-start">
@@ -1190,7 +1190,7 @@ function sessRowHTML(s, canReport){
       ${(()=>{ const gate = isAdmin || teacherCanAct(s);
         const dead = (s.status==='moved' || s.status==='cancelled');
         return (s.meeting_link && !dead ? (gate ? `<a class="btn sm gold" href="${esc(s.meeting_link)}" target="_blank" rel="noopener">دخول الحصة</a>` : '') : '')
-          + (canReport ? (`<button class="btn sm ghost" data-action="student-reports" data-id="${s.student_id}">التقارير</button>`)
+          + (canReport ? (`<button class="btn sm ghost" data-action="student-reports" data-id="${s.student_id}">التقارير السابقة</button>`)
           + (r ? '' : (dead ? ''
                  : (canWriteReport(s) ? (gate ? `<button class="btn sm" data-action="report-open" data-id="${s.id}">${s.report_reopened?'تسجيل التقرير':'كتابة التقرير'}</button>` : '')
                     : (isAdmin ? `<button class="btn sm gold" data-action="reopen-report" data-id="${s.id}">إعادة فتح للتسجيل</button>`
@@ -1338,14 +1338,14 @@ async function viewMy(V){
       ${pend.map(s=>`<div class="sess" style="padding:10px 12px">
         <div style="font-size:14px"><b>${s.session_date}</b> · ${ftime(s.session_time)} · <b>${esc(s.student?.full_name)}</b></div>
         <div class="flex mt" style="flex-wrap:wrap;gap:8px"><a class="btn" style="background:#25a244;font-size:15px;padding:10px 18px" data-action="share-report" data-id="${s.id}" href="${esc(waURL(s))}" target="_blank" rel="noopener">📲 شارك على واتساب</a>
-          <button class="btn sm ghost" data-action="student-reports" data-id="${s.student_id}">التقارير</button><span class="badge wait">بانتظار المشاركة</span></div>
+          <button class="btn sm ghost" data-action="student-reports" data-id="${s.student_id}">التقارير السابقة</button><span class="badge wait">بانتظار المشاركة</span></div>
       </div>`).join('')}</div>`:''}${od.length?`<div class="panel" style="border-right:5px solid var(--danger)">
       <h3 style="color:var(--danger)">حصص لسه ما اتسجلتش (${od.length})</h3>
       <div class="muted mb">حصة امبارح آخر ميعاد لتسجيلها النهاردة. بعد كده بتتقفل ومش هتقدر تسجلها إلا لو الإدارة فتحتها لك.</div>
       ${od.map(s=>`<div class="sess" style="padding:10px 12px">
         <div class="flex between"><div><b>${s.session_date}</b> · ${ftime(s.session_time)} · <b>${esc(s.student?.full_name)}</b> · ${s.duration_min} دقيقة</div>
           <span class="badge absent">لم تُسجَّل</span></div>
-        <div class="flex mt"><button class="btn sm" data-action="report-open" data-id="${s.id}">تسجيل التقرير</button><button class="btn sm ghost" data-action="student-reports" data-id="${s.student_id}">التقارير</button><button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">نقل</button></div>
+        <div class="flex mt"><button class="btn sm" data-action="report-open" data-id="${s.id}">تسجيل التقرير</button><button class="btn sm ghost" data-action="student-reports" data-id="${s.student_id}">التقارير السابقة</button><button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">نقل</button></div>
       </div>`).join('')}</div>`:''}
     <div class="panel"><h3>${from===to?(from===today()?'حصص اليوم':'حصص يوم '+from):'حصص من '+from+' إلى '+to} (${rows.length})</h3>
     ${rangeBarHTML('myrange',from,to,'my')}

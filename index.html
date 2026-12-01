@@ -672,11 +672,23 @@ async function markShared(sessionId){
   closeModal(); toast('تم تسجيل المشاركة — الحصة اتحسبت');
   setTimeout(()=>{ if(document.getElementById('view')) render(); }, 900);
 }
-async function openReportModal(sessionId){
+function rpType(r){ return (r && r.covered && String(r.covered).indexOf('§F§')===0) ? 'F' : 'Q'; }
+function rpCovered(r){ return String(r?.covered||'').replace(/^§F§\s*/,''); }
+function openReportChoice(sessionId){
+  openModal(`<h3>نوع التقرير</h3><div class="muted mb">اختر نوع تقرير الحلقة لهذا الطالب</div>
+    <div class="flex" style="flex-direction:column;gap:10px">
+      <button class="btn" style="font-size:16px;padding:14px" data-action="report-type" data-id="${sessionId}" data-type="Q">📖 تقرير تحفيظ القرآن</button>
+      <button class="btn gold" style="font-size:16px;padding:14px" data-action="report-type" data-id="${sessionId}" data-type="F">✏️ تقرير تأسيس القراءة والكتابة</button>
+      <button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div>`);
+}
+async function openReportModal(sessionId, type){
   const { data: s, error } = await sb.from('sessions').select('*,student:students(full_name),report:session_reports(*)').eq('id',sessionId).single();
   if(error) return err(error);
   const r = RP(s) || {};
-  openModal(`<h3>تقرير حصة · ${esc(s.student?.full_name)} · ${s.session_date} ${ftime(s.session_time)}</h3>
+  if(!type) type = r.id ? rpType(r) : 'Q';
+  const isF = type==='F';
+  const opt = (name,label,val)=>`<div class="field"><button type="button" class="btn sm ghost" data-action="opt-toggle" data-target="opt_${name}">+ ${label} (اختياري)</button><div id="opt_${name}" style="${val?'':'display:none'};margin-top:6px"><textarea name="${name}" rows="2" placeholder="${label}">${esc(val||'')}</textarea></div></div>`;
+  openModal(`<h3>${isF?'تقرير تأسيس القراءة والكتابة':'تقرير تحفيظ القرآن'} · ${esc(s.student?.full_name)} · ${s.session_date} ${ftime(s.session_time)}</h3>
   <form id="rpForm">
     <div class="field"><label>الحضور *</label><div class="checks">
       ${Object.entries(ATT).map(([k,v])=>`<label><input type="radio" name="attendance" value="${k}" ${r.attendance===k?'checked':''} required>${v}</label>`).join('')}
@@ -685,18 +697,19 @@ async function openReportModal(sessionId){
       <div class="field"><label>المدة الفعلية (دقيقة)</label><input name="actual_duration_min" type="number" min="5" step="5" value="${r.actual_duration_min||s.duration_min}"></div>
       <div class="field"><label>التقييم</label><select name="rating"><option value="">—</option>${[1,2,3,4,5].map(n=>`<option ${r.rating===n?'selected':''}>${n}</option>`).join('')}</select></div>
     </div>
-    <div class="sec">ما تم خلال الحلقة (كل الخانات اختيارية، الفاضي لا يظهر في الرسالة)</div>
-    <div class="muted">1) القرآن الكريم</div>
+    ${isF ? `<div class="sec">ما تم خلال الحلقة</div>
+    <div class="field"><textarea name="covered" rows="5">${esc(rpCovered(r))}</textarea></div>
+    <div class="sec">المطلوب تحضيره للحصة القادمة بإذن الله تعالى</div>
+    <div class="field"><textarea name="homework" rows="4">${esc(r.homework||'')}</textarea></div>` : `<div class="sec">ما تم خلال الحلقة · القرآن الكريم</div>
     <div class="field"><label>تسميع</label><textarea name="q_recitation" rows="2">${esc(r.q_recitation||'')}</textarea></div>
     <div class="field"><label>مراجعة</label><textarea name="q_review" rows="2">${esc(r.q_review||'')}</textarea></div>
     <div class="field"><label>ما تم حفظه</label><textarea name="q_memorized" rows="2">${esc(r.q_memorized||'')}</textarea></div>
-    <div class="field"><label>2) التجويد</label><textarea name="tajweed" rows="2">${esc(r.tajweed||'')}</textarea></div>
-    <div class="field"><label>3) الأذكار والأدعية (كل دعاء في سطر)</label><textarea name="adhkar" rows="2">${esc(r.adhkar||'')}</textarea></div>
-    <div class="sec">المطلوب تحضيره للحصة القادمة</div>
-    <div class="muted">1) واجب القرآن الكريم</div>
+    ${opt('tajweed','التجويد',r.tajweed)}
+    ${opt('adhkar','الأذكار والأدعية (كل دعاء في سطر)',r.adhkar)}
+    <div class="sec">المطلوب تحضيره للحصة القادمة · واجب القرآن الكريم</div>
     <div class="field"><label>حفظ</label><textarea name="hw_memorize" rows="2">${esc(r.hw_memorize||'')}</textarea></div>
     <div class="field"><label>مراجعة</label><textarea name="hw_review" rows="2">${esc(r.hw_review||'')}</textarea></div>
-    <div class="field"><label>2) واجب التجويد</label><textarea name="hw_tajweed" rows="2">${esc(r.hw_tajweed||'')}</textarea></div>
+    ${opt('hw_tajweed','واجب التجويد',r.hw_tajweed)}`}
     <div class="field"><label>ملاحظات لولي الأمر</label><input name="notes" value="${esc(r.notes||'')}"></div>
     <div class="field"><label>ملاحظات داخلية (للإدارة فقط)</label><input name="staff_notes" value="${esc(r.staff_notes||'')}"></div>
     <div class="muted mb">بعد تسليم التقرير لازم تدوس «شارك على واتساب» — وقتها بس الحصة تتحسب وتتخصم من الباقة ويتحسب أجر المعلم.</div>
@@ -707,6 +720,7 @@ async function openReportModal(sessionId){
     const p = { attendance:f.get('attendance'), rating:f.get('rating')?+f.get('rating'):null,
       ...Object.fromEntries(RFIELDS.map(k=>[k,(f.get(k)||'').trim()||null])), notes:f.get('notes')||null,
       staff_notes:f.get('staff_notes')||null, actual_duration_min:+f.get('actual_duration_min')||null };
+    if(isF){ p.covered = '§F§ ' + ((f.get('covered')||'').trim()); p.homework = (f.get('homework')||'').trim()||null; } else { p.covered = null; p.homework = null; }
     let res;
     if(r.id) res = await sb.from('session_reports').update(p).eq('id',r.id);
     else res = await sb.from('session_reports').insert({ ...p, session_id:sessionId, submitted_by:S.profile.id });
@@ -1218,7 +1232,7 @@ function waNum(p){
 const RFIELDS = ['q_recitation','q_review','q_memorized','tajweed','adhkar','hw_memorize','hw_review','hw_tajweed'];
 const AR_DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 function durAr(m){ m=+m||0; if(m===30) return 'نصف ساعة'; if(m===60) return 'ساعة'; if(m===90) return 'ساعة ونصف'; if(m===120) return 'ساعتان'; if(m>60 && m%30===0 && m%60===30) return Math.floor(m/60)+' ساعة ونصف'; return m+' دقيقة'; }
-function repSummary(r){ if(!r) return ''; const P=[]; if(r.q_recitation) P.push('تسميع: '+r.q_recitation); if(r.q_review) P.push('مراجعة: '+r.q_review); if(r.q_memorized) P.push('حفظ: '+r.q_memorized); if(r.tajweed) P.push('تجويد: '+r.tajweed); if(r.adhkar) P.push('أذكار: '+r.adhkar); if(r.covered) P.push(r.covered); return P.join(' · '); }
+function repSummary(r){ if(!r) return ''; const P=[]; if(r.q_recitation) P.push('تسميع: '+r.q_recitation); if(r.q_review) P.push('مراجعة: '+r.q_review); if(r.q_memorized) P.push('حفظ: '+r.q_memorized); if(r.tajweed) P.push('تجويد: '+r.tajweed); if(r.adhkar) P.push('أذكار: '+r.adhkar); if(rpCovered(r)) P.push(rpCovered(r)); return P.join(' · '); }
 function hwSummary(r){ if(!r) return ''; const P=[]; if(r.hw_memorize) P.push('حفظ: '+r.hw_memorize); if(r.hw_review) P.push('مراجعة: '+r.hw_review); if(r.hw_tajweed) P.push('تجويد: '+r.hw_tajweed); if(r.homework) P.push(r.homework); return P.join(' · '); }
 function reportText(s){
   const r = RP(s) || {}; const has = v => v && String(v).trim();
@@ -1226,7 +1240,7 @@ function reportText(s){
   const [y,m,d] = s.session_date.split('-').map(Number);
   const dn = AR_DAYS[new Date(y,m-1,d).getDay()];
   const dur = r.actual_duration_min || s.duration_min;
-  const L = ['*أكاديمية أثر✨*','','🕌 *تقرير حلقات تحفيظ القرآن* 🕌','===================='];
+  const L = ['*أكاديمية أثر✨*','',(rpType(r)==='F'?'🕌 *تقرير حلقات تأسيس القراءة والكتابة* 🕌':'🕌 *تقرير حلقات تحفيظ القرآن* 🕌'),'===================='];
   if(t) L.push('✨ *اسم المعلم* : ' + ((t.first_name||'')+' '+(t.last_name||'')).trim());
   L.push('⭐ *اسم الطالب* : ' + (s.student?.full_name || ''));
   L.push('🗓️ *تاريخ الحصة* : ' + d + '/' + m);
@@ -1234,6 +1248,12 @@ function reportText(s){
   if(dur) L.push('🕐 *مدة الحصة* : ' + durAr(dur));
   if(r.attendance && r.attendance!=='present') L.push('🔴 *الحضور* : ' + (ATT[r.attendance]||''));
   L.push('===================');
+  if(rpType(r)==='F'){
+    L.push('','🟡 *ما تم خلال الحلقة* :'); if(has(rpCovered(r))) L.push('', rpCovered(r).trim());
+    L.push('','==================','🟢 *المطلوب تحضيره للحصة القادمة بإذن الله تعالى*:'); if(has(r.homework)) L.push('', r.homework.trim());
+    if(has(r.notes)) L.push('','📝 *ملاحظات* :', r.notes.trim());
+    return L.join('\n');
+  }
   const q = has(r.q_recitation)||has(r.q_review)||has(r.q_memorized);
   if(q || has(r.tajweed) || has(r.adhkar) || has(r.covered)){
     L.push('','🟡 *ما تم خلال الحلقة* :');
@@ -1422,7 +1442,9 @@ document.addEventListener('click', async e=>{
     else if(a==='srange-off'){ S.sFrom=null; S.sTo=null; render(); }
     else if(a==='myrange'){ S.myFrom=el.dataset.f; S.myTo=el.dataset.t; render(); }
     else if(a==='range'){ S.dFrom=el.dataset.f; S.dTo=el.dataset.t; render(); }
-    else if(a==='report-open') openReportModal(id);
+    else if(a==='report-open') openReportChoice(id);
+    else if(a==='report-type'){ closeModal(); openReportModal(id, el.dataset.type); }
+    else if(a==='opt-toggle'){ const t=document.getElementById(el.dataset.target); if(t){ t.style.display = t.style.display==='none'?'block':'none'; } }
     else if(a==='reopen-report'){
       const { error } = await sb.from('sessions').update({ report_reopened:true }).eq('id',id);
       if(error) return err(error);

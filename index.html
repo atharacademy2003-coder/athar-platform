@@ -894,9 +894,7 @@ async function openMoveModal(sid){
 function weekRange(off){ const ws = weekStart(off), we = new Date(ws); we.setDate(we.getDate()+6); return [dstr(ws), dstr(we)]; }
 function presetsHTML(act){
   const t = today(), [w0,w1] = weekRange(0), [n0,n1] = weekRange(1), [p0,p1] = weekRange(-1), mo = t.slice(0,7)+'-01';
-  const P = [['أمس',addDays(t,-1),addDays(t,-1)],['اليوم',t,t],['غدًا',addDays(t,1),addDays(t,1)],
-    ['هذا الأسبوع',w0,w1],['الأسبوع الماضي',p0,p1],['الأسبوع القادم',n0,n1],
-    ['آخر 7 أيام',addDays(t,-6),t],['القادم 7 أيام',t,addDays(t,6)],['هذا الشهر',mo,addDays(addDays(mo,32).slice(0,7)+'-01',-1)]];
+  const P = [['أمس',addDays(t,-1),addDays(t,-1)],['اليوم',t,t],['غدًا',addDays(t,1),addDays(t,1)]];
   return P.map(p=>`<button class="btn sm ghost" data-action="${act}" data-f="${p[1]}" data-t="${p[2]}">${p[0]}</button>`).join('');
 }
 function sessRowHTML(s, canReport){

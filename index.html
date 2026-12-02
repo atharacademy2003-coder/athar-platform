@@ -218,6 +218,10 @@ function render(){
   if(!S.profile){ app.innerHTML = '<div class="empty">جار التحميل...</div>'; return; }
   let r = S.route, rSid = null;
   if(r.indexOf('#/reports/') === 0){ rSid = r.slice('#/reports/'.length); r = '#/reports'; }
+  if(S.profile.role === 'teacher'){
+    const OK = ['#/','#/my','#/my-students','#/my-account','#/sessions','#/notifications','#/reports'];
+    if(!OK.includes(r)) r = '#/my';
+  }
   if(r === '#/' && S.profile.role === 'teacher') r = '#/my';
   const activeR = rSid ? (S.profile.role === 'teacher' ? '#/my-students' : '#/students') : r;
   const title = rSid ? 'تقارير الطالب' : (navItems().find(n=>n[0]===r)||['','الرئيسية'])[1];
@@ -764,10 +768,8 @@ async function viewMyStudents(V){
   V.innerHTML = '<div class="empty">جار التحميل...</div>';
   const { data, error } = await sb.from('students').select('*,parent:parents!students_parent_id_fkey(full_name,whatsapp)').eq('status','active').order('full_name');
   if(error) return err(error);
-  const { data: pkgs } = await sb.from('packages').select('*').eq('active',true);
-  const { data: debits } = await sb.from('package_counters').select('package_id,used_sessions');
-  const used = {}; (debits||[]).forEach(d=>used[d.package_id]=d.used_sessions);
-  const pkgOf = {}; (pkgs||[]).forEach(p=>pkgOf[p.student_id]=p.total_sessions-(used[p.id]||0));
+  const { data: rem } = await sb.from('teacher_package_remaining').select('student_id,remaining_sessions');
+  const pkgOf = {}; (rem||[]).forEach(p=>pkgOf[p.student_id]=p.remaining_sessions);
   V.innerHTML = `<div class="panel"><h3>طلابي (${(data||[]).length})</h3>
   <table><tr><th>الاسم</th><th>الموعد الأسبوعي</th><th>ولي الأمر</th><th>المتبقي من الباقة</th><th></th></tr>
   ${(data||[]).map(s=>`<tr><td><b>${esc(s.full_name)}</b></td>

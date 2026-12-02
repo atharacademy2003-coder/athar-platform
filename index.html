@@ -670,7 +670,7 @@ async function markShared(sessionId){
     .update({ shared_at: new Date().toISOString() }).eq('session_id', sessionId).is('shared_at', null);
   if(error){ err(error); return; }
   closeModal(); toast('تم تسجيل المشاركة — الحصة اتحسبت');
-  setTimeout(()=>{ if(document.getElementById('view')) render(); }, 900);
+  setTimeout(()=>{ if(document.getElementById('view')) render(); }, 1500);
 }
 function rpType(r){ return (r && r.covered && String(r.covered).indexOf('§F§')===0) ? 'F' : 'Q'; }
 function rpCovered(r){ return String(r?.covered||'').replace(/^§F§\s*/,''); }
@@ -1038,11 +1038,11 @@ async function renderStatement(el, tid, month){
   const [{ data: tr }, { data: t }, { data: ss, error }] = await Promise.all([
     sb.from('teachers').select('hourly_rate,currency').eq('id',tid).single(),
     sb.from('profiles').select('first_name,last_name').eq('id',tid).single(),
-    sb.from('sessions').select('session_date,session_time,duration_min,status,student:students(full_name),report:session_reports(attendance,actual_duration_min)')
+    sb.from('sessions').select('session_date,session_time,duration_min,status,student:students(full_name),report:session_reports(attendance,actual_duration_min,shared_at)')
       .eq('teacher_id',tid).gte('session_date',from).lte('session_date',to).order('session_date').order('session_time') ]);
   if(error) return err(error);
   const rate = Number(tr?.hourly_rate||0);
-  const done = (ss||[]).filter(s=>s.status==='done');
+  const done = (ss||[]).filter(s=>s.status==='done' || (RP(s)?.shared_at && s.status!=='cancelled' && s.status!=='moved'));
   const mins = s => (RP(s)?.actual_duration_min) || s.duration_min;
   const totalMin = done.reduce((a,s)=>a+mins(s),0);
   const pay = totalMin/60*rate;
@@ -1348,10 +1348,11 @@ async function viewMy(V){
   const _m = today().slice(0,7), _from = _m+'-01'; const _d = new Date(_from+'T00:00:00'); _d.setMonth(_d.getMonth()+1); const _to = addDays(dstr(_d),-1);
   const [{ data: _tr }, { data: _ss }] = await Promise.all([
     sb.from('teachers').select('hourly_rate').eq('id',S.profile.id).single(),
-    sb.from('sessions').select('duration_min,status,report:session_reports(actual_duration_min)').eq('teacher_id',S.profile.id).eq('status','done').gte('session_date',_from).lte('session_date',_to) ]);
+    sb.from('sessions').select('duration_min,status,report:session_reports(actual_duration_min,shared_at)').eq('teacher_id',S.profile.id).gte('session_date',_from).lte('session_date',_to) ]);
   const _rate = Number(_tr?.hourly_rate||0);
-  const _min = (_ss||[]).reduce((a,x)=>a+((RP(x)?.actual_duration_min)||x.duration_min),0);
-  const salaryBox = `<a href="#/my-account" style="text-decoration:none;color:inherit"><div class="panel" style="border-right:5px solid #c9a227;background:#fffdf3;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><div class="muted">💰 مرتبك هذا الشهر (حتى الآن)</div><div style="font-size:26px;font-weight:700;color:#1e7e4b">${fm(Math.round(_min/60*_rate*100)/100,'EGP')}</div></div><div class="muted" style="text-align:left">${(_ss||[]).length} حصة · ${(_min/60).toFixed(2)} ساعة<br>الحصص اللي اتشاركت بس</div></div></a>`;
+  const _ssd = (_ss||[]).filter(x=>x.status==='done' || (RP(x)?.shared_at && x.status!=='cancelled' && x.status!=='moved'));
+  const _min = _ssd.reduce((a,x)=>a+((RP(x)?.actual_duration_min)||x.duration_min),0);
+  const salaryBox = `<a href="#/my-account" style="text-decoration:none;color:inherit"><div class="panel" style="border-right:5px solid #c9a227;background:#fffdf3;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><div class="muted">💰 مرتبك هذا الشهر (حتى الآن)</div><div style="font-size:26px;font-weight:700;color:#1e7e4b">${fm(Math.round(_min/60*_rate*100)/100,'EGP')}</div></div><div class="muted" style="text-align:left">${_ssd.length} حصة · ${(_min/60).toFixed(2)} ساعة<br>الحصص اللي اتشاركت بس</div></div></a>`;
   V.innerHTML = salaryBox + `${pend.length?`<div class="panel" style="border-right:5px solid #25a244">
       <h3 style="color:#1e7e4b">📲 تقارير محفوظة بانتظار المشاركة (${pend.length})</h3>
       <div class="muted mb">الحصة ما بتتحسب ولا بتتخصم ولا بيتحسب أجرك غير لما تدوس «شارك على واتساب».</div>

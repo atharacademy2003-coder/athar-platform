@@ -119,7 +119,7 @@ tr:hover td{background:#f8faf9}
 .xl tr.xsum td{background:#f2f6f3;font-weight:700}
 .xl tr.xsec td{background:var(--green);color:#fff;font-weight:700;text-align:right}
 .xl td.xm{color:var(--green);font-weight:800}
-.xl td.xmk{min-width:30px}.xl td.xmk.xpaid{background:#2e7d32;color:#fff;font-size:9px;font-weight:700}.xl td.xmk.xfin{background:#c0392b}.xl td.xmk.xwait{background:#f39c12}
+.xl td.xmk{min-width:30px}.xl td.xmk.xpaid{background:#2e7d32;color:#fff;font-size:9px;font-weight:700}.xl td.xmk.xfin,.xl td.xmk.xwait{background:#e4e8e6}
 
 .fcols{display:flex;gap:8px;overflow-x:auto;align-items:flex-start;padding-bottom:8px}
 .fcol{min-width:196px;flex:0 0 196px;background:#f7faf8;border:1px solid #dde3ea;border-radius:10px;padding:6px}
@@ -669,7 +669,7 @@ async function viewSheet(V){
   V.innerHTML = `<div class="panel">
     <div class="flex between mb"><h3 style="margin:0">حسابات الطلاب · سنة ${yr}</h3>
       ${years.length>1?`<select id="sheetYear" style="width:auto">${years.map(y=>`<option value="${y}" ${y===yr?'selected':''}>${y}</option>`).join('')}</select>`:''}</div>
-    <div class="muted mb">نفس شكل شيت «حسابات الطلاب»: كل طالب صف وكل شهر عمود (الخانة اليمين = مقدم، اليسار = مؤخر، الملوّن أخضر = مدفوع، البرتقالي = لم يدفع بعد، الأحمر = خلّص الباقة ولم يدفع). الصفوف الفوق ملخص كل شهر: الإجمالي والمدفوع والباقي، وصف للمقدم وصف للمؤخر.</div>
+    <div class="muted mb">نفس شكل شيت «حسابات الطلاب»: كل طالب صف وكل شهر عمود (الخانة اليمين = مقدم، اليسار = مؤخر، الملوّن أخضر = مدفوع، الرمادي = لم يُدفع بعد). الصفوف الفوق ملخص كل شهر: الإجمالي والمدفوع والباقي، وصف للمقدم وصف للمؤخر.</div>
     <div class="xwrap"><table class="xl"><thead>
       <tr><th class="xname" rowspan="2">اسم الطالب</th>${MN.map(m=>`<th colspan="2">${m}</th>`).join('')}</tr>
       <tr>${MN.map(()=>'<th class="xs">مقدم</th><th class="xs">مؤخر</th>').join('')}</tr>

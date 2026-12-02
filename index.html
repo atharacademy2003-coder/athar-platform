@@ -836,7 +836,7 @@ async function openStudentModal(id){
     sb.from('profiles').select('id,first_name,last_name').eq('role','teacher').eq('status','active'),
     sb.from('parents').select('id,full_name').eq('status','active').order('full_name') ]);
   let s = { weekdays:[], duration_min:60, status:'active', gender:'male', meeting_platform:'zoom' };
-  let pk = { total_sessions:12, mode:'prepaid', currency:'OMR' };
+  let pk = { total_sessions:12, mode:'prepaid', currency:'EGP' };
   let hasPk = false;
   if(id){
     const { data, error } = await sb.from('students').select('*').eq('id',id).single(); if(error) return err(error); s = data;
@@ -939,7 +939,7 @@ async function openStudentModal(id){
         let pkgId = hasPk ? pk.id : null;
         if(hasPk){ const { error } = await sb.from('packages').update(pp).eq('id',pkgId); if(error) throw error; }
         else { const { data, error } = await sb.from('packages').insert({ ...pp, student_id:sid, started_at:p.start_date||today() }).select().single(); if(error) throw error; pkgId = data.id; }
-        const amt = toMinor(f.get('pay_amount'), f.get('pk_currency')||'OMR');
+        const amt = toMinor(f.get('pay_amount'), f.get('pk_currency')||'EGP');
         if(!hasPk && amt>0){ const { error } = await sb.from('package_payments').insert({ package_id:pkgId, amount:amt, currency:pp.currency, paid_on:f.get('pay_date')||today(), method:f.get('pay_method')||null }); if(error) throw error; }
       }
       closeModal(); toast('تم الحفظ'); render();
@@ -1178,7 +1178,7 @@ async function viewPackages(V){
 
 async function openPackageModal(id){
   const { data: studs } = await sb.from('students').select('id,full_name').eq('status','active').order('full_name');
-  let p = { total_sessions:12, mode:'prepaid', currency:'OMR', active:true, started_at:today() };
+  let p = { total_sessions:12, mode:'prepaid', currency:'EGP', active:true, started_at:today() };
   if(id){ const { data, error } = await sb.from('packages').select('*').eq('id',id).single(); if(error) return err(error); p = data; }
   openModal(`<h3>${id?'تعديل باقة':'باقة جديدة'}</h3><form id="pkForm">
     <div class="field"><label>الطالب</label><select name="student_id" ${id?'disabled':''}>${(studs||[]).map(s=>`<option value="${s.id}" ${p.student_id===s.id?'selected':''}>${esc(s.full_name)}</option>`).join('')}</select></div>

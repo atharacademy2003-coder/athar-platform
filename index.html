@@ -502,12 +502,15 @@ async function viewFinance(V){
   const topBoxes = `<div class="fsec done"><div class="fsech">مؤخر (${udList.length})</div><div class="muted" style="font-size:11px;margin-bottom:5px">(اللي خلّصوا الباقة ولسه ما دفعوش، لازم أطالبهم بالدفع)</div>${udList.length?udList.map(r=>_chip(r,'unpaid')).join(''):'<span class="payb paid">✓ الكل دفع</span>'}</div>
     <div class="fsec start"><div class="fsech">مقدم (${advList.length})</div><div class="muted" style="font-size:11px;margin-bottom:5px">(بيدفع مقدم ولسه ما دفعش)</div>${advList.length?advList.map(r=>_chip(r,'paid')).join(''):'<span class="payb paid">✓ مفيش</span>'}</div>`;
   const _bar = (u,T)=>`<div class="pbar">${Array.from({length:T},(_,i)=>`<i class="${i<u?'on':''}"></i>`).join('')}</div>`;
-  const card = (r, btn) => `<div class="fcard ${r.lv}${r.p.superseded_at?' old':''}" style="font-size:12px;padding:8px 10px;${(r.sec==='done'&&!r.p.paid)?'border-right:5px solid #c0392b;background:#fdf1f0':((r.sec==='start'&&!r.p.paid&&(r.idx===1||_pm(r)==='prepaid'))?'border-right:5px solid #2e7d32;background:#f1f8f2':'')}"><div class="flex between"><b>${esc(r.name)}</b>
-      <span class="badge ${r.lv==='red'?'absent':(r.lv==='yellow'?'wait':'done')}">${r.u} / ${r.T}</span></div>
-    <div class="flex mt" style="gap:4px"><span class="chip monthc">${monthLabel(r.mk)}</span>${r.p.paid?'<span class="chip ok">✔ دفعت</span>':(r.lv==='red'?'<span class="chip no">لم تُدفع · اكتملت</span>':'<span class="chip waitc">لم تُدفع</span>')}${r.p.superseded_at?'<span class="chip oldc">دورة منتهية</span>':''}</div>
+  const _two = x=>String(x||'').replace(/^\s*تجريبي\s*\d+\s*-\s*/,'').trim().split(/\s+/).slice(0,2).join(' ');
+  const _tn = r=>{ const t=r.p.student.teacher; return t?_two(((t.first_name||'')+' '+(t.last_name||'')).trim()):''; };
+  const _st = r => r.p.paid ? 'paid' : ((r.sec==='done'||r.u>=r.T) ? 'fin' : 'wait');
+  const _col = {paid:['#2e7d32','#f1f8f2','دفع'], fin:['#c0392b','#fdf1f0','خلّص ولم يدفع'], wait:['#f39c12','#fff6e8','لم يدفع بعد']};
+  const card = (r, btn) => { const k=_st(r), c=_col[k]; return `<div class="fcard${r.p.superseded_at?' old':''}" style="font-size:11px;padding:4px 8px;margin-bottom:4px;border-right:4px solid ${c[0]};background:${c[1]}">
+    <div class="flex between" style="gap:6px"><span><b>${esc(_two(r.name))}</b> · ${esc(_tn(r))} · ${monthLabel(r.mk).split(' ')[0]}</span>
+      <span style="color:${c[0]};font-weight:700;white-space:nowrap">${c[2]} · ${Math.min(r.u,r.T)}/${r.T}</span></div>
     ${_bar(Math.min(r.u,r.T),r.T)}
-    <div class="muted" style="font-size:11px">${Math.min(r.u,r.T)} / ${r.T} حصة${r.p.superseded_at?' · سجل منتهي':''}</div>
-    ${btn?`<div class="flex mt">${btn}</div>`:''}</div>`;
+    ${btn?`<div class="flex" style="gap:4px;margin-top:3px">${btn}</div>`:''}</div>`; };
   const payBtn = r => `<button class="btn sm gold" data-action="fin-pay" data-id="${r.p.id}" data-sid="${r.p.student_id}">دفع</button><button class="btn sm ghost" data-action="student-pay" data-id="${r.p.student_id}" data-pkg="${r.p.id}">المدفوعات</button>`;
   const btns = r => { let b = payBtn(r);
     if(r.lv==='red' && !r.p.paid){

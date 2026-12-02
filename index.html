@@ -110,16 +110,16 @@ tr:hover td{background:#f8faf9}
 
 .xwrap{overflow:auto;border:1px solid #dde3ea;border-radius:8px;background:#fff}
 .xl{border-collapse:collapse;font-size:11px}
-.xl th,.xl td{border:1px solid #dde3ea;padding:3px 6px;text-align:center;white-space:nowrap;background:#fff}
+.xl th,.xl td{font-size:10px;line-height:1.1;border:1px solid #dde3ea;padding:1px 3px;text-align:center;white-space:nowrap;background:#fff}
 .xl thead th{background:#e8f0ea;font-weight:700}
 .xl .xs{font-size:10px;color:#5b6b63}
-.xl .xname{position:sticky;right:0;text-align:right;min-width:150px;font-weight:600;background:#fff}
+.xl .xname{position:sticky;right:0;text-align:right;min-width:190px;font-size:10px;font-weight:600;background:#fff}
 .xl thead .xname{background:#e8f0ea}
 .xl tbody tr:hover td{background:#f7faf8}
 .xl tr.xsum td{background:#f2f6f3;font-weight:700}
 .xl tr.xsec td{background:var(--green);color:#fff;font-weight:700;text-align:right}
 .xl td.xm{color:var(--green);font-weight:800}
-.xl td.xmk{min-width:34px}.xl td.xmk.xpaid{background:#2e7d32;color:#fff;font-size:10px;font-weight:700}.xl td.xmk.xdue{background:#e4e8e6}
+.xl td.xmk{min-width:30px}.xl td.xmk.xpaid{background:#2e7d32;color:#fff;font-size:9px;font-weight:700}.xl td.xmk.xfin{background:#c0392b}.xl td.xmk.xwait{background:#f39c12}
 
 .fcols{display:flex;gap:8px;overflow-x:auto;align-items:flex-start;padding-bottom:8px}
 .fcol{min-width:196px;flex:0 0 196px;background:#f7faf8;border:1px solid #dde3ea;border-radius:10px;padding:6px}
@@ -616,8 +616,9 @@ async function viewFinance2(V, silent){
 
 async function viewSheet(V){
   V.innerHTML = '<div class="empty">جار التحميل...</div>';
-  const { data: pkgs, error } = await sb.from('packages').select('*,student:students(full_name,status,pay_mode,created_at),payments:package_payments(amount,paid_on)').order('started_at',{ascending:true});
+  const { data: pkgs, error } = await sb.from('packages').select('*,student:students(full_name,status,pay_mode,created_at,teacher:profiles!students_teacher_id_fkey(first_name,last_name)),payments:package_payments(amount,paid_on)').order('started_at',{ascending:true});
   if(error) return err(error);
+  const { data: _dbt } = await sb.from('package_counters').select('package_id,used_sessions'); const usedS = {}; (_dbt||[]).forEach(d=>usedS[d.package_id]=d.used_sessions);
   const rows=(pkgs||[]).filter(p=>p.student && p.student.status!=='disabled');
   const years=[...new Set(rows.map(r=>(r.started_at||'').slice(0,4)).filter(Boolean))].sort();
   if(!years.length){ V.innerHTML='<div class="empty">لا توجد باقات بعد</div>'; return; }
@@ -631,8 +632,10 @@ async function viewSheet(V){
   const byS={};
   yrRows.forEach(r=>{
     const m=+((r.started_at||'').slice(5,7));
-    const st=byS[r.student_id]=byS[r.student_id]||{name:r.student.full_name,mode:r.student.pay_mode||r.mode,ca:r.student.created_at||'',months:{}};
+    const st=byS[r.student_id]=byS[r.student_id]||{name:r.student.full_name,teacher:r.student.teacher,mode:r.student.pay_mode||r.mode,ca:r.student.created_at||'',months:{},lastMk:''};
     const mm=st.months[m]=st.months[m]||{amt:0,has:false,allPaid:true,cur:r.currency,any:false};
+    if((r.started_at||'').slice(0,7)>st.lastMk) st.lastMk=(r.started_at||'').slice(0,7);
+    if(!r.paid && (usedS[r.id]||0)>=(r.total_sessions||1)) mm.fin=true;
     mm.any=true; mm.cur=r.currency; mm.paidAmt=(mm.paidAmt||0)+paidOf(r);
     if(r.price!=null){ mm.amt+=Number(r.price); mm.has=true; }
     if(!r.paid) mm.allPaid=false;
@@ -649,11 +652,13 @@ async function viewSheet(V){
   const line=(m,kind)=>{ const cs=agg[m]||{}; const parts=Object.keys(cs).map(c=>({v:kind==='rem'?Math.max(0,cs[c].tot-cs[c].paid):cs[c][kind], c})).filter(x=>x.v>0).map(x=>nf(x.v)+' '+(CURS[x.c]||x.c));
     return parts.length?parts.join(' + '):'0'; };
   const sumRow=(label,kind)=>`<tr class="xsum"><td class="xname">${label}</td>${MN.map((_,i)=>`<td colspan="2">${line(i+1,kind)}</td>`).join('')}</tr>`;
-  const stuRow=st=>`<tr><td class="xname">${esc(st.name)}</td>${MN.map((_,i)=>{ const mm=st.months[i+1];
+  const two=x=>String(x||'').replace(/^\s*تجريبي\s*\d+\s*-\s*/,'').trim().split(/\s+/).slice(0,2).join(' ');
+  const tnm=t=>t?two(((t.first_name||'')+' '+(t.last_name||'')).trim()):'';
+  const stuRow=st=>`<tr><td class="xname">${esc(two(st.name))}${tnm(st.teacher)?' · '+esc(tnm(st.teacher)):''}${st.lastMk?' · '+monthLabel(st.lastMk).split(' ')[0]:''}</td>${MN.map((_,i)=>{ const mm=st.months[i+1];
       if(!mm||!mm.any) return '<td></td><td></td>';
       const paid = mm.allPaid;
       const CURW={OMR:'ريال',AED:'درهم',USD:'$',EGP:'ج.م'};
-      const mk = `<td class="xmk ${paid?'xpaid':'xdue'}"${paid?' title="مدفوع"':' title="لم يُدفع"'}>${paid&&mm.paidAmt>0?nf(mm.paidAmt)+' '+(CURW[mm.cur]||mm.cur):''}</td>`;
+      const mk = `<td class="xmk ${paid?'xpaid':(mm.fin?'xfin':'xwait')}"${paid?' title="مدفوع"':(mm.fin?' title="انتهت الباقة ولم تُدفع"':' title="لم يُدفع بعد"')}>${paid&&mm.paidAmt>0?nf(mm.paidAmt)+' '+(CURW[mm.cur]||mm.cur):''}</td>`;
       return st.mode==='postpaid' ? '<td></td>'+mk : mk+'<td></td>'; }).join('')}</tr>`;
   const sec=(mode,title)=>{ const list=stus.filter(s=>s.mode===mode);
     return `<tr class="xsec"><td class="xname">${title}</td><td colspan="24">${list.length} طالب</td></tr>` +
@@ -661,7 +666,7 @@ async function viewSheet(V){
   V.innerHTML = `<div class="panel">
     <div class="flex between mb"><h3 style="margin:0">حسابات الطلاب · سنة ${yr}</h3>
       ${years.length>1?`<select id="sheetYear" style="width:auto">${years.map(y=>`<option value="${y}" ${y===yr?'selected':''}>${y}</option>`).join('')}</select>`:''}</div>
-    <div class="muted mb">نفس شكل شيت «حسابات الطلاب»: كل طالب صف وكل شهر عمود (الخانة اليمين = مقدم، اليسار = مؤخر، الملوّن أخضر = مدفوع، الرمادي = لم يُدفع بعد). الصفوف الفوق ملخص كل شهر: الإجمالي والمدفوع والباقي، وصف للمقدم وصف للمؤخر.</div>
+    <div class="muted mb">نفس شكل شيت «حسابات الطلاب»: كل طالب صف وكل شهر عمود (الخانة اليمين = مقدم، اليسار = مؤخر، الملوّن أخضر = مدفوع، البرتقالي = لم يدفع بعد، الأحمر = خلّص الباقة ولم يدفع). الصفوف الفوق ملخص كل شهر: الإجمالي والمدفوع والباقي، وصف للمقدم وصف للمؤخر.</div>
     <div class="xwrap"><table class="xl"><thead>
       <tr><th class="xname" rowspan="2">اسم الطالب</th>${MN.map(m=>`<th colspan="2">${m}</th>`).join('')}</tr>
       <tr>${MN.map(()=>'<th class="xs">مقدم</th><th class="xs">مؤخر</th>').join('')}</tr>

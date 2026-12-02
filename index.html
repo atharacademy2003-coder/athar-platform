@@ -519,7 +519,7 @@ async function viewFinance(V, silent){
       <span style="color:${c[0]};font-weight:700;white-space:nowrap">${c[2]} · ${Math.min(r.u,r.T)}/${r.T}</span></div>
     ${_bar(Math.min(r.u,r.T),r.T)}
     ${btn?`<div class="flex" style="gap:4px;margin-top:3px">${btn}</div>`:''}</div>`; };
-  const payBtn = r => `<button class="btn sm gold" data-action="fin-pay" data-id="${r.p.id}" data-sid="${r.p.student_id}">دفع</button><button class="btn sm ghost" data-action="student-pay" data-id="${r.p.student_id}" data-pkg="${r.p.id}">المدفوعات</button>`;
+  const payBtn = r => `<button class="btn sm gold" data-action="fin-pay" data-id="${r.p.id}" data-sid="${r.p.student_id}">دفع</button><button class="btn sm ghost" data-action="student-pay" data-id="${r.p.student_id}" data-pkg="${r.p.id}">كشف الحساب</button>`;
   const btns = r => { let b = payBtn(r);
     if(r.lv==='red' && !r.p.paid){
       if(r.p.mode==='prepaid') b += `<button class="btn sm" data-action="fin-to-postpaid" data-id="${r.p.id}" data-sid="${r.p.student_id}">يدفع مؤخر</button>`;
@@ -826,7 +826,7 @@ async function viewStudents(V){
       <td><span class="badge ${s.status}">${{active:'نشط',paused:'موقوف',disabled:'معطل'}[s.status]}</span></td>
       ${isAdmin?`<td class="flex"><button class="btn sm ghost" data-action="student-edit" data-id="${s.id}">تعديل</button>
         <button class="btn sm ghost" data-action="student-reports" data-id="${s.id}">التقارير</button>
-        <button class="btn sm ghost" data-action="student-pay" data-id="${s.id}">المدفوعات</button></td>`:''}
+        <button class="btn sm ghost" data-action="student-pay" data-id="${s.id}">كشف الحساب</button></td>`:''}
     </tr>`).join('')}</table>`:'<div class="empty">لا يوجد طلاب بعد</div>'}
   </div>`;
 }
@@ -1188,7 +1188,7 @@ async function viewPackages(V){
       <td class="muted">${last||'—'}</td>
       <td><span class="badge ${p.paid?'done':'absent'}">${p.paid?'✔ تم الدفع':'غير مدفوعة'}</span> <span class="badge ${p.active?'scheduled':'moved'}">${p.active?'نشطة':'منتهية'}</span></td>
       <td class="flex"><button class="btn sm ghost" data-action="pkg-edit" data-id="${p.id}">تعديل</button>
-        <button class="btn sm" data-action="student-pay" data-id="${p.student_id}" data-pkg="${p.id}">المدفوعات</button></td></tr>`; }).join('')}</table></div>
+        <button class="btn sm" data-action="student-pay" data-id="${p.student_id}" data-pkg="${p.id}">كشف الحساب</button></td></tr>`; }).join('')}</table></div>
     <div class="muted mt">الحضور والغياب بدون عذر يخصمان من الباقة تلقائيا عند تسليم تقرير الحصة. الغياب بعذر لا يخصم. العملة يحددها المدير لكل باقة (ريال عماني / درهم / دولار).</div>
   </div>`;
 }

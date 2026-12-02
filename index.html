@@ -480,7 +480,7 @@ function monthLabel(mk){ if(!mk) return '—'; const p=mk.split('-'); return FMO
 async function viewFinance(V){
   V.innerHTML = '<div class="empty">جار التحميل...</div>';
   const [{ data: pkgs, error }, { data: debits }] = await Promise.all([
-    sb.from('packages').select('*,student:students(full_name,status),payments:package_payments(amount,paid_on)').or('active.eq.true,superseded_at.not.is.null'),
+    sb.from('packages').select('*,student:students(full_name,status,pay_mode),payments:package_payments(amount,paid_on)').or('active.eq.true,superseded_at.not.is.null'),
     sb.from('package_counters').select('package_id,used_sessions') ]);
   if(error) return err(error);
   const used = {}; (debits||[]).forEach(d=>used[d.package_id]=d.used_sessions);
@@ -489,11 +489,21 @@ async function viewFinance(V){
     const last = (p.payments||[]).map(x=>x.paid_on).sort().pop();
     const mk = (p.started_at || '').slice(0,7);
     return { p, u, T:p.total_sessions, sum, last, mk, due: p.price!=null?Math.max(0,Number(p.price)-sum):null, lv:fLevel(u,p.total_sessions), name:p.student.full_name }; });
-  const card = (r, btn) => `<div class="fcard ${r.lv}${r.p.superseded_at?' old':''}"><div class="flex between"><b>${esc(r.name)}</b>
+  const _per = {}; rows.forEach(r=>{ (_per[r.p.student_id]=_per[r.p.student_id]||[]).push(r); });
+  Object.values(_per).forEach(l=>{ l.sort((x,y)=> (x.p.started_at||'')<(y.p.started_at||'')?-1:(x.p.started_at||'')>(y.p.started_at||'')?1:((x.p.created_at||'')<(y.p.created_at||'')?-1:1));
+    l.forEach((r,i)=>{ r.idx=i+1; const T=r.T||1; r.sec = r.u>=T?'done':(r.u>=Math.max(1,T-2)?'near':'start'); }); });
+  const _pm = r => r.p.student.pay_mode || r.p.mode;
+  const udList = rows.filter(r=>r.sec==='done' && !r.p.paid);
+  const advList = rows.filter(r=>r.sec==='start' && !r.p.paid && (r.idx===1 || _pm(r)==='prepaid'));
+  const _chip = (r,cls)=>`<span class="payb ${cls}" style="margin-left:6px;margin-bottom:4px;font-size:11px">${cls==='unpaid'?'✗':'•'} ${esc(r.name)} · الشهر (${r.idx})</span>`;
+  const topBoxes = `<div class="fsec done"><div class="fsech">مؤخر (${udList.length})</div><div class="muted" style="font-size:11px;margin-bottom:5px">(اللي خلّصوا الباقة ولسه ما دفعوش، لازم أطالبهم بالدفع)</div>${udList.length?udList.map(r=>_chip(r,'unpaid')).join(''):'<span class="payb paid">✓ الكل دفع</span>'}</div>
+    <div class="fsec start"><div class="fsech">مقدم (${advList.length})</div><div class="muted" style="font-size:11px;margin-bottom:5px">(بيدفع مقدم ولسه ما دفعش)</div>${advList.length?advList.map(r=>_chip(r,'paid')).join(''):'<span class="payb paid">✓ مفيش</span>'}</div>`;
+  const _bar = (u,T)=>`<div class="pbar">${Array.from({length:T},(_,i)=>`<i class="${i<u?'on':''}"></i>`).join('')}</div>`;
+  const card = (r, btn) => `<div class="fcard ${r.lv}${r.p.superseded_at?' old':''}" style="font-size:12px;padding:8px 10px;${(r.sec==='done'&&!r.p.paid)?'border-right:5px solid #c0392b;background:#fdf1f0':((r.sec==='start'&&!r.p.paid&&(r.idx===1||_pm(r)==='prepaid'))?'border-right:5px solid #2e7d32;background:#f1f8f2':'')}"><div class="flex between"><b>${esc(r.name)}</b>
       <span class="badge ${r.lv==='red'?'absent':(r.lv==='yellow'?'wait':'done')}">${r.u} / ${r.T}</span></div>
     <div class="flex mt" style="gap:4px"><span class="chip monthc">${monthLabel(r.mk)}</span>${r.p.paid?'<span class="chip ok">✔ دفعت</span>':(r.lv==='red'?'<span class="chip no">لم تُدفع · اكتملت</span>':'<span class="chip waitc">لم تُدفع</span>')}${r.p.superseded_at?'<span class="chip oldc">دورة منتهية</span>':''}</div>
-    <div class="fbar"><i style="width:${Math.min(100,Math.round(r.u/Math.max(1,r.T)*100))}%;background:${{green:'#2e7d32',yellow:'#e0a800',red:'#c0392b'}[r.lv]}"></i></div>
-    <div class="muted mt">السعر: ${fm(r.p.price,r.p.currency)} · المدفوع: ${fm(r.sum,r.p.currency)}${r.due!=null?' · المتبقي: <b>'+fm(r.due,r.p.currency)+'</b>':''}${r.last?' · آخر دفعة '+r.last:''}</div>
+    ${_bar(Math.min(r.u,r.T),r.T)}
+    <div class="muted" style="font-size:11px">${Math.min(r.u,r.T)} / ${r.T} حصة${r.p.superseded_at?' · سجل منتهي':''}</div>
     ${btn?`<div class="flex mt">${btn}</div>`:''}</div>`;
   const payBtn = r => `<button class="btn sm gold" data-action="fin-pay" data-id="${r.p.id}" data-sid="${r.p.student_id}">دفع</button><button class="btn sm ghost" data-action="student-pay" data-id="${r.p.student_id}" data-pkg="${r.p.id}">المدفوعات</button>`;
   const btns = r => { let b = payBtn(r);
@@ -508,12 +518,13 @@ async function viewFinance(V){
   const col = (mode, title, alertTitle, alertNote) => {
     const all = rows.filter(r=>r.p.mode===mode), unpaid = all.filter(r=>!r.p.paid), paid = all.filter(r=>r.p.paid);
     const alert = unpaid.filter(r=>r.lv==='red').sort(byNewest), pending = unpaid.filter(r=>r.lv!=='red').sort(byNewest), paidS = paid.sort(byNewest);
-    return `<div class="panel"><h3 style="margin:0 0 4px">${title}</h3>
+    return `<div class="panel"><h3 style="margin:0 0 4px;font-size:15px">${title}</h3>
       <div class="fh red">${alertTitle} (${alert.length})</div>${alert.length?byMonth(alert,btns):'<div class="muted">'+alertNote+'</div>'}
       <div class="fh">لم يدفعوا (${pending.length})</div>${pending.length?byMonth(pending,btns):'<div class="muted">—</div>'}
       <div class="fh" style="color:var(--green)">دفعوا (${paidS.length})</div>${paidS.length?byMonth(paidS,()=> ''):'<div class="muted">—</div>'}</div>`; };
-  V.innerHTML = `<div class="muted mb">العداد بيحسب حصص الباقة النشطة: أخضر لحد ٧٥٪ من الباقة، أصفر بعدها، وأحمر عند اكتمال الباقة. «شهر كامل» = اكتمال حصص الباقة. كل بطاقة عليها اسم شهر الباقة (شهر بدايتها). أول ما الباقة تكتمل بتتقفل كسجل مالي بحالتها (دفعت/لم تُدفع) وبتبدأ الدورة الجديدة تلقائيا بعدّاد جديد وبطاقة جديدة باسم الشهر الجديد.</div>
-  <div class="fin2">${col('prepaid','بيدفعوا مقدم','خلّصوا الباقة بدون ما يدفعوا','لا أحد')}${col('postpaid','بيدفعوا مؤخر','لازم أطالبه بالدفع','لا أحد')}</div>`;
+  V.innerHTML = `<div class="fin1" style="font-size:12px"><div class="panel"><h3 style="margin:0 0 8px;font-size:15px">مالية الطلاب</h3>${topBoxes}</div>
+  <div class="muted mb" style="font-size:11px">العداد بيحسب حصص الباقة النشطة: أخضر لحد ٧٥٪ من الباقة، أصفر بعدها، وأحمر عند اكتمال الباقة. «شهر كامل» = اكتمال حصص الباقة. كل بطاقة عليها اسم شهر الباقة (شهر بدايتها). أول ما الباقة تكتمل بتتقفل كسجل مالي بحالتها (دفعت/لم تُدفع) وبتبدأ الدورة الجديدة تلقائيا بعدّاد جديد وبطاقة جديدة باسم الشهر الجديد.</div>
+  <div class="fin2">${col('prepaid','بيدفعوا مقدم','خلّصوا الباقة بدون ما يدفعوا','لا أحد')}${col('postpaid','بيدفعوا مؤخر','لازم أطالبه بالدفع','لا أحد')}</div></div>`;
 }
 async function openFinPayModal(pkgId){
   const { data: p, error } = await sb.from('packages').select('*,student:students(full_name),payments:package_payments(amount)').eq('id',pkgId).single();

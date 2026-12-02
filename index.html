@@ -119,6 +119,7 @@ tr:hover td{background:#f8faf9}
 .xl tr.xsum td{background:#f2f6f3;font-weight:700}
 .xl tr.xsec td{background:var(--green);color:#fff;font-weight:700;text-align:right}
 .xl td.xm{color:var(--green);font-weight:800}
+.xl td.xmk{min-width:34px}.xl td.xmk.xpaid{background:#2e7d32}.xl td.xmk.xdue{background:#e4e8e6}
 
 .fcols{display:flex;gap:8px;overflow-x:auto;align-items:flex-start;padding-bottom:8px}
 .fcol{min-width:196px;flex:0 0 196px;background:#f7faf8;border:1px solid #dde3ea;border-radius:10px;padding:6px}
@@ -648,19 +649,19 @@ async function viewSheet(V){
   const sumRow=(label,kind)=>`<tr class="xsum"><td class="xname">${label}</td>${MN.map((_,i)=>`<td colspan="2">${line(i+1,kind)}</td>`).join('')}</tr>`;
   const stuRow=st=>`<tr><td class="xname">${esc(st.name)}</td>${MN.map((_,i)=>{ const mm=st.months[i+1];
       if(!mm||!mm.any) return '<td></td><td></td>';
-      if(!mm.has) return '<td>—</td><td></td>';
-      const tag=mm.cur!=='EGP'?` <span class="muted" style="font-size:9px">${mm.cur}</span>`:'';
-      return `<td>${nf(mm.amt)}${tag}</td><td class="xm">${mm.allPaid&&mm.amt>0?'م':''}</td>`; }).join('')}</tr>`;
+      const paid = mm.allPaid;
+      const mk = `<td class="xmk ${paid?'xpaid':'xdue'}"${paid?' title="مدفوع"':' title="لم يُدفع"'}></td>`;
+      return st.mode==='postpaid' ? '<td></td>'+mk : mk+'<td></td>'; }).join('')}</tr>`;
   const sec=(mode,title)=>{ const list=stus.filter(s=>s.mode===mode);
     return `<tr class="xsec"><td class="xname">${title}</td><td colspan="24">${list.length} طالب</td></tr>` +
       (list.map(stuRow).join('')||`<tr><td class="xname muted" colspan="25">لا يوجد</td></tr>`); };
   V.innerHTML = `<div class="panel">
     <div class="flex between mb"><h3 style="margin:0">حسابات الطلاب · سنة ${yr}</h3>
       ${years.length>1?`<select id="sheetYear" style="width:auto">${years.map(y=>`<option value="${y}" ${y===yr?'selected':''}>${y}</option>`).join('')}</select>`:''}</div>
-    <div class="muted mb">نفس شكل شيت «حسابات الطلاب»: كل طالب صف وكل شهر عمود (المبلغ + «م» يعني مدفوع). الصفوف الفوق ملخص كل شهر: الإجمالي والمدفوع والباقي، وصف للمقدم وصف للمؤخر.</div>
+    <div class="muted mb">نفس شكل شيت «حسابات الطلاب»: كل طالب صف وكل شهر عمود (الخانة اليمين = مقدم، اليسار = مؤخر، الملوّن أخضر = مدفوع، الرمادي = لم يُدفع بعد). الصفوف الفوق ملخص كل شهر: الإجمالي والمدفوع والباقي، وصف للمقدم وصف للمؤخر.</div>
     <div class="xwrap"><table class="xl"><thead>
       <tr><th class="xname" rowspan="2">اسم الطالب</th>${MN.map(m=>`<th colspan="2">${m}</th>`).join('')}</tr>
-      <tr>${MN.map(()=>'<th class="xs">مبلغ</th><th class="xs">الدفع</th>').join('')}</tr>
+      <tr>${MN.map(()=>'<th class="xs">مقدم</th><th class="xs">مؤخر</th>').join('')}</tr>
     </thead><tbody>
       ${sumRow('الاجمالي','tot')}
       ${sumRow('المدفوع','paid')}

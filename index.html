@@ -980,39 +980,54 @@ async function viewStudentReports(V, sid){
 }
 
 /* ================= PAYMENTS (per student) ================= */
+const PAY_KIND = {payment:'دفعة', discount:'خصم', scholarship:'منحة'};
+const PAY_METHODS = ['كاش','فودافون كاش','إنستاباي','تحويل بنكي','أخرى'];
 async function openPaymentsModal(sid, pkgSel){
-  const { data: st } = await sb.from('students').select('full_name').eq('id',sid).single();
+  const { data: st } = await sb.from('students').select('full_name,teacher:profiles!students_teacher_id_fkey(first_name)').eq('id',sid).single();
   const { data: pks, error } = await sb.from('packages').select('*,payments:package_payments(*)').eq('student_id',sid).order('started_at',{ascending:false});
   if(error) return err(error);
   if(!(pks||[]).length){ toast('لا توجد باقة لهذا الطالب، أضف باقة أولا', true); return; }
   const cur = (pks.find(p=>p.id===pkgSel)||pks.find(p=>p.active)||pks[0]);
   const paidSum = p => (p.payments||[]).reduce((a,x)=>a+Number(x.amount),0);
-  openModal(`<h3>مدفوعات: ${esc(st?.full_name||'')}</h3>
-   ${pks.map(p=>{ const sum = paidSum(p), rem = p.price!=null ? Math.max(0,Number(p.price)-sum) : null; return `
-   <div class="sess" style="padding:12px">
-     <div class="flex between"><b>باقة ${p.total_sessions} حصة · ${MODE[p.mode]} · ${monthLabel((p.started_at||'').slice(0,7))} ${p.active?'':'(منتهية)'}</b>
-       <span class="badge ${p.paid?'done':'absent'}">${p.paid?'✔ تم الدفع':'غير مكتملة الدفع'}</span></div>
-     ${(!p.paid && p.price>0)?`<div class="mt"><button class="btn sm gold" data-action="pay-all" data-id="${p.id}" data-sid="${sid}" data-amt="${Math.max(0,Number(p.price)-sum)}" data-cur="${p.currency}">تم الدفع (تسجيل المتبقي ${fm(Math.max(0,Number(p.price)-sum),p.currency)})</button></div>`:''}
-     <div class="mt">السعر: <b>${fm(p.price,p.currency)}</b> · المدفوع: <b>${fm(sum,p.currency)}</b> · المتبقي: <b style="color:${rem>0?'var(--danger)':'var(--green)'}">${fm(rem,p.currency)}</b></div>
-     ${(p.payments||[]).length?`<table class="mt"><tr><th>التاريخ</th><th>المبلغ</th><th>الطريقة</th><th>ملاحظة</th><th></th></tr>
-       ${p.payments.sort((a,b)=>b.paid_on.localeCompare(a.paid_on)).map(x=>{ const isRev=Number(x.amount)<0, reversed=(p.payments||[]).some(y=>y.reverses_id===x.id); return `<tr style="${isRev?'color:var(--danger)':''}"><td>${x.paid_on}</td><td>${fm(x.amount,x.currency)}${isRev?' (قيد عكسي)':''}</td><td>${esc(x.method||'—')}</td><td>${esc(x.note||'')}</td>
-       <td>${(!isRev && !reversed)?`<button class="btn sm danger" data-action="pay-rev" data-id="${x.id}" data-sid="${sid}">عكس الدفعة</button>`:(reversed?'<span class="muted">اتعكست</span>':'')}</td></tr>`; }).join('')}</table>`:'<div class="muted mt">لا توجد دفعات مسجلة</div>'}
-   </div>`; }).join('')}
-   <form id="payForm" class="mt"><h4>تسجيل دفعة جديدة</h4>
-    <div class="row"><div class="field"><label>الباقة</label><select name="package_id">${pks.map(p=>`<option value="${p.id}" ${p.id===cur.id?'selected':''}>${p.total_sessions} حصة · ${monthLabel((p.started_at||'').slice(0,7))} · ${p.currency}</option>`).join('')}</select></div>
-    <div class="field"><label>المبلغ *</label><input name="amount" type="number" step="0.01" min="0.01" required></div>
-    <div class="field"><label>تاريخ الدفع</label><input name="paid_on" type="date" value="${today()}" required></div></div>
-    <div class="row"><div class="field"><label>طريقة الدفع</label><input name="method" placeholder="تحويل بنكي / PayPal ..."></div>
-    <div class="field"><label>ملاحظة</label><input name="note"></div></div>
-    <div class="flex"><button class="btn" type="submit">تسجيل الدفعة</button><button class="btn ghost" type="button" data-action="modal-close">إغلاق</button></div>
+  const cc = cur.currency;
+  const all = pks.flatMap(p=>(p.payments||[]).map(x=>({...x,pk:p}))).sort((a,b)=> (b.paid_on+b.created_at).localeCompare(a.paid_on+a.created_at));
+  const revSet = new Set(all.filter(x=>x.reverses_id).map(x=>x.reverses_id));
+  const sumKind = k => all.filter(x=>(x.kind||'payment')===k).reduce((a,x)=>a+Number(x.amount),0);
+  const totPrice = pks.reduce((a,p)=>a+(p.price!=null?Number(p.price):0),0);
+  const totPaid = sumKind('payment'), totDisc = sumKind('discount')+sumKind('scholarship');
+  const totRem = Math.max(0,totPrice-totPaid-totDisc);
+  openModal(`<h3>كشف حساب: ${esc(st?.full_name||'')}${st?.teacher?.first_name?` <span class="muted" style="font-size:13px">· ${esc(st.teacher.first_name)}</span>`:''}</h3>
+   <div class="cards"><div class="card"><div class="num">${fm(totPrice,cc)}</div><div class="lbl">إجمالي الباقات</div></div>
+    <div class="card"><div class="num">${fm(totPaid,cc)}</div><div class="lbl">المدفوع</div></div>
+    <div class="card"><div class="num">${fm(totDisc,cc)}</div><div class="lbl">خصم ومنح</div></div>
+    <div class="card"><div class="num" style="color:${totRem>0?'var(--danger)':'var(--green)'}">${fm(totRem,cc)}</div><div class="lbl">المتبقي</div></div></div>
+   <h4 class="mt">الباقات</h4>
+   <table><tr><th>الشهر</th><th>الحصص</th><th>السعر</th><th>مدفوع + خصم</th><th>المتبقي</th><th>الحالة</th></tr>
+   ${pks.map(p=>{ const sum=paidSum(p), rem=p.price!=null?Math.max(0,Number(p.price)-sum):null; return `<tr><td>${monthLabel((p.started_at||'').slice(0,7))}${p.active?'':' <span class="muted">(منتهية)</span>'}</td><td>${p.total_sessions}</td><td>${p.price!=null?fm(p.price,p.currency):'—'}</td><td>${fm(sum,p.currency)}</td><td style="color:${rem>0?'var(--danger)':'inherit'}">${rem!=null?fm(rem,p.currency):'—'}</td><td><span class="badge ${p.paid?'done':'absent'}">${p.paid?'مدفوعة':'غير مكتملة'}</span></td></tr>`; }).join('')}</table>
+   <h4 class="mt">سجل القيود</h4>
+   ${all.length?`<table><tr><th>التاريخ</th><th>النوع</th><th>المبلغ</th><th>الطريقة</th><th>الباقة</th><th>ملاحظة</th><th></th></tr>
+    ${all.map(x=>{ const isRev=Number(x.amount)<0, reversed=revSet.has(x.id); return `<tr style="${isRev?'color:var(--danger)':''}${reversed?';opacity:.6':''}"><td>${x.paid_on}</td><td>${PAY_KIND[x.kind||'payment']}${isRev?' (عكسي)':''}</td><td>${fm(x.amount,x.currency)}</td><td>${esc(x.method||'—')}</td><td>${monthLabel((x.pk.started_at||'').slice(0,7))}</td><td>${esc(x.note||'')}</td>
+     <td>${(!isRev && !reversed)?`<button class="btn sm danger" data-action="pay-rev" data-id="${x.id}" data-sid="${sid}">عكس</button>`:(reversed?'<span class="muted">اتعكس</span>':'')}</td></tr>`; }).join('')}</table>`:'<div class="muted">لا توجد قيود مسجلة</div>'}
+   <form id="payForm" class="mt"><h4>تسجيل قيد جديد</h4>
+    <div class="row"><div class="field"><label>النوع</label><select name="kind">${Object.entries(PAY_KIND).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
+    <div class="field"><label>الباقة</label><select name="package_id">${pks.map(p=>`<option value="${p.id}" ${p.id===cur.id?'selected':''}>${monthLabel((p.started_at||'').slice(0,7))} · ${p.total_sessions} حصة · ${p.currency}</option>`).join('')}</select></div>
+    <div class="field"><label>المبلغ *</label><input name="amount" type="number" step="0.01" min="0.01" required></div></div>
+    <div class="row"><div class="field"><label>التاريخ</label><input name="paid_on" type="date" value="${today()}" required></div>
+    <div class="field"><label>طريقة الدفع</label><select name="method"><option value="">—</option>${PAY_METHODS.map(m=>`<option>${m}</option>`).join('')}</select></div>
+    <div class="field"><label id="noteLbl">ملاحظة</label><input name="note"></div></div>
+    <div class="flex"><button class="btn" type="submit">تسجيل</button><button class="btn ghost" type="button" data-action="modal-close">إغلاق</button></div>
+    <div class="muted mt">القيود ما بتتمسحش ولا بتتعدل: التصحيح بيتم بزر «عكس» وبيتسجل قيد عكسي. الخصم والمنحة لازم يتكتب سببهم في الملاحظة.</div>
    </form>`, true);
-  document.getElementById('payForm').onsubmit = async e => {
+  const fm_ = document.getElementById('payForm');
+  fm_.kind.onchange = ()=>{ document.getElementById('noteLbl').textContent = fm_.kind.value==='payment'?'ملاحظة':'السبب *'; };
+  fm_.onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
-    const pkg = pks.find(p=>p.id===f.get('package_id'));
+    const pkg = pks.find(p=>p.id===f.get('package_id')); const kind=f.get('kind');
+    if(kind!=='payment' && !(f.get('note')||'').trim()) return toast('اكتب سبب الخصم أو المنحة في الملاحظة', true);
     const { error } = await sb.from('package_payments').insert({ package_id:pkg.id, amount:toMinor(f.get('amount'),pkg.currency), currency:pkg.currency,
-      paid_on:f.get('paid_on'), method:f.get('method')||null, note:f.get('note')||null });
+      paid_on:f.get('paid_on'), method:f.get('method')||null, note:(f.get('note')||'').trim()||null, kind });
     if(error) return err(error);
-    toast('تم تسجيل الدفعة'); openPaymentsModal(sid, pkg.id); if(S.route==='#/packages') render();
+    toast('تم تسجيل القيد'); openPaymentsModal(sid, pkg.id); if(S.route==='#/packages') render();
   };
 }
 
@@ -1494,7 +1509,7 @@ document.addEventListener('click', async e=>{
     else if(a==='pay-all'){ const b=el; const {error}=await sb.from('package_payments').insert({package_id:id,amount:+b.dataset.amt,currency:b.dataset.cur,paid_on:today(),note:'تم الدفع'}); if(error) err(error); else { toast('تم الدفع'); openPaymentsModal(b.dataset.sid,id); if(S.route==='#/packages') render(); } }
     else if(a==='pay-rev'){ const reason = prompt('سبب عكس الدفعة؟ (إلزامي)'); if(!reason || reason.trim().length<2) return;
       const { data: orig } = await sb.from('package_payments').select('*').eq('id',id).single(); if(!orig) return;
-      const { error } = await sb.from('package_payments').insert({ package_id:orig.package_id, amount:-Number(orig.amount), currency:orig.currency, paid_on:today(), method:orig.method, note:'قيد عكسي — '+reason.trim(), reverses_id:orig.id });
+      const { error } = await sb.from('package_payments').insert({ package_id:orig.package_id, amount:-Number(orig.amount), currency:orig.currency, paid_on:today(), kind:orig.kind||'payment', method:orig.method, note:'قيد عكسي — '+reason.trim(), reverses_id:orig.id });
       if(error) err(error); else { toast('تم تسجيل قيد عكسي'); openPaymentsModal(el.dataset.sid); if(S.route==='#/packages') render(); } }
     else if(a==='pkg-edit') openPackageModal(id);
     else if(a==='sess-move') openMoveModal(id);

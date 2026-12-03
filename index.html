@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v61 mobile-nav -->
+<!-- build v62 add-teacher-sheet-link -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -339,6 +339,7 @@ async function openTeacherModal(id){
     const { data: t, error } = await sb.from('profiles').select('*,teachers(*)').eq('id',id).single();
     if(error) return err(error);
     const tr = Array.isArray(t.teachers)?t.teachers[0]:t.teachers;
+    const { data: tf } = await sb.from('teacher_files').select('file_id').eq('teacher_id',id).maybeSingle();
     openModal(`<h3>تعديل معلم</h3><form id="teForm">
       <div class="row"><div class="field"><label>الاسم الأول</label><input name="first_name" required value="${esc(t.first_name)}"></div>
       <div class="field"><label>اسم العائلة</label><input name="last_name" value="${esc(t.last_name||'')}"></div></div>
@@ -347,6 +348,8 @@ async function openTeacherModal(id){
       <div class="row"><div class="field"><label>رابط Zoom الخاص بالمعلم</label><input name="zoom_link" dir="ltr" value="${esc(tr?.zoom_link||'')}"></div>
       <div class="field"><label>رابط Meet الخاص بالمعلم</label><input name="meet_link" dir="ltr" value="${esc(tr?.meet_link||'')}"></div></div>
       <div class="muted mb">الرابط بيتحط تلقائيًا في حصص كل طالب معين للمعلم ده (لو الطالب ملوش رابط خاص).</div>
+      <div class="field"><label>رابط شيت المعلم (Google Sheets)</label><input name="sheet_url" dir="ltr" value="${tf?.file_id?'https://docs.google.com/spreadsheets/d/'+esc(tf.file_id)+'/edit':''}" placeholder="https://docs.google.com/spreadsheets/d/..."></div>
+      <div class="muted mb">أي تغيير في اللينك بيتحدث في المزامنة خلال دقائق.</div>
       <div class="row"><div class="field"><label>الحالة</label><select name="status"><option value="active" ${t.status==='active'?'selected':''}>نشط</option><option value="disabled" ${t.status==='disabled'?'selected':''}>معطل</option></select></div></div>
       <div class="flex mt"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div></form>`);
     document.getElementById('teForm').onsubmit = async e => {
@@ -355,6 +358,8 @@ async function openTeacherModal(id){
       if(e1) return err(e1);
       const { error:e2 } = await sb.from('teachers').update({teaching_scope:f.get('teaching_scope'),hourly_rate:f.get('hourly_rate')?toMinor(f.get('hourly_rate'),'EGP'):null,zoom_link:f.get('zoom_link')||null,meet_link:f.get('meet_link')||null}).eq('id',id);
       if(e2) return err(e2);
+      const su = (f.get('sheet_url')||'').trim();
+      if(su){ const { error:e3 } = await sb.rpc('admin_set_teacher_file',{ p_teacher_id:id, p_url:su }); if(e3) return err(e3); }
       closeModal(); toast('تم الحفظ'); render();
     };
   } else {
@@ -368,6 +373,8 @@ async function openTeacherModal(id){
       <div class="field"><label>أجر الساعة (جنيه مصري)</label><input name="hourly_rate" type="number" step="0.5" min="0"></div></div>
       <div class="row"><div class="field"><label>رابط Zoom الخاص بالمعلم</label><input name="zoom_link" dir="ltr"></div>
       <div class="field"><label>رابط Meet الخاص بالمعلم</label><input name="meet_link" dir="ltr"></div></div>
+      <div class="field"><label>رابط شيت المعلم (Google Sheets)</label><input name="sheet_url" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/..."></div>
+      <div class="muted mb">اعمل نسخة من شيت معلم موجود في نفس الفولدر المشترك وحط لينكها هنا — الشيت هيضاف للمزامنة تلقائيًا خلال دقائق.</div>
       <div class="field"><label>كلمة مرور مؤقتة (يمكن تغييرها)</label><input name="password" required dir="ltr" value="${pw}"></div>
       <div class="flex mt"><button class="btn" type="submit">إنشاء الحساب</button><button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div></form>`);
     document.getElementById('teForm').onsubmit = async e => {
@@ -378,8 +385,16 @@ async function openTeacherModal(id){
         p_scope:f.get('teaching_scope'), p_rate:f.get('hourly_rate')?toMinor(f.get('hourly_rate'),'EGP'):null });
       if(error) return err(error);
       if(newId && (f.get('zoom_link')||f.get('meet_link'))) await sb.from('teachers').update({zoom_link:f.get('zoom_link')||null,meet_link:f.get('meet_link')||null}).eq('id',newId);
+      let sheetMsg = '';
+      const su = (f.get('sheet_url')||'').trim();
+      if(newId && su){
+        const { error:e3 } = await sb.rpc('admin_set_teacher_file',{ p_teacher_id:newId, p_url:su });
+        sheetMsg = e3 ? `<p class="muted mb" style="color:var(--danger)">تحذير: لينك الشيت متسجلش (${esc(e3.message||'')}) — تقدر تضيفه بعدين من تعديل المعلم.</p>`
+                      : '<p class="muted mb">لينك الشيت اتسجل — المزامنة هتلتقطه خلال ~3 دقائق.</p>';
+      }
       openModal(`<h3>تم إنشاء حساب المعلم</h3>
         <p class="muted mb">انسخ بيانات الدخول وأرسلها للمعلم. لن تظهر كلمة المرور هنا مرة أخرى.</p>
+        ${sheetMsg}
         <div class="secret">${esc(f.get('email'))}<br>${esc(f.get('password'))}</div>
         <div class="flex mt"><button class="btn" data-action="modal-close">تم</button></div>`);
       render();

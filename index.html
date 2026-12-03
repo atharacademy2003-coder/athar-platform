@@ -650,16 +650,17 @@ async function viewAcademyData(V, keep){
     <a class="btn gold" target="_blank" rel="noopener" href="${ACAD_FOLDER}">فتح فولدر الدرايف (شيتات المعلمين)</a>
     <button class="btn" data-action="acad-request">طلب تحديث الآن</button></div>
   <div class="empty" style="text-align:right;padding:8px 12px">الشيتات هي المرجع: المنصة تقرأ منها الطلاب والمعلم، المواعيد (عمود «موعد الحصة»)، عدد حصص الشهر، المرحل، وكل حصة بتتكتب في خلية اليوم. آخر تحديث: <b>${ago}</b>.
-  ${(reqs||[]).length?`<br>⏳ فيه طلب تحديث مستني (${(reqs||[]).length}) وهيتنفذ في أقرب دورة.`:''}</div>
+  ${(reqs||[]).length?`<br>⏳ فيه طلب تحديث مستني (${(reqs||[]).length}) هيتنفذ في أقرب مزامنة (مش فوري).`:''}</div>
   <div class="cards">
     <div class="card"><div class="num">${st.students??0}</div><div class="lbl">طالب في الشيتات</div></div>
     <div class="card"><div class="num">${st.new_students??0}</div><div class="lbl">طلاب جداد اتضافوا</div></div>
     <div class="card"><div class="num">${st.new_entries??0}</div><div class="lbl">حصص جديدة اتسجلت من الشيت</div></div>
     <div class="card"><div class="num">${st.conflicts??0}</div><div class="lbl">تعارضات (محتاجة قرار)</div></div>
     <div class="card"><div class="num">${st.sched_ok??0}/${(st.sched_ok??0)+(st.sched_bad??0)}</div><div class="lbl">مواعيد مفهومة</div></div>
+    <div class="card"><div class="num">${st.platform_only??0}</div><div class="lbl">حصص في المنصة ومش في الشيت</div></div>
     <div class="card"><div class="num">${st.pkg_mismatch??0}</div><div class="lbl">اختلاف في حجم الباقة</div></div>
   </div>
-  ${['new_student','entry_conflict','pkg_mismatch','not_in_sheet'].some(k=>by(k).length)?`<div class="panel"><h3>محتاج انتباه</h3><table>${['new_student','entry_conflict','pkg_mismatch','not_in_sheet'].flatMap(k=>by(k).map(i=>`<tr><td>${({new_student:'طالب جديد',entry_conflict:'تعارض حصة',pkg_mismatch:'حجم الباقة',not_in_sheet:'مش في الشيت'})[k]}</td><td>${esc(i.teacher||'')}</td><td>${esc(i.student||'')}</td><td>${esc(JSON.stringify(i.detail).slice(0,140))}</td></tr>`)).join('')}</table></div>`:''}
+  ${['new_student','entry_conflict','platform_only','pkg_mismatch','not_in_sheet','bad_cell'].some(k=>by(k).length)?`<div class="panel"><h3>محتاج انتباه</h3><table>${['new_student','entry_conflict','platform_only','pkg_mismatch','not_in_sheet','bad_cell'].flatMap(k=>by(k).map(i=>`<tr><td>${({new_student:'طالب جديد',entry_conflict:'تعارض حصة',platform_only:'حصة في المنصة ومش في الشيت',pkg_mismatch:'حجم الباقة',not_in_sheet:'مش في الشيت',bad_cell:'خانة مش رقم'})[k]}</td><td>${esc(i.teacher||'')}</td><td>${esc(i.student||'')}</td><td>${esc(JSON.stringify(i.detail).slice(0,140))}</td></tr>`)).join('')}</table></div>`:''}
   ${by('new_entry').length?`<div class="panel"><h3>آخر حصص اتسجلت من الشيت</h3><table>${by('new_entry').map(i=>`<tr><td>${esc(i.teacher)}</td><td>${esc(i.student)}</td><td>${esc(i.detail.date)}</td><td>${i.detail.minutes} دقيقة</td></tr>`).join('')}</table></div>`:''}
   <div class="toolbar"><select id="acad-t"><option value="">كل المعلمين</option>${teachers.map(t=>`<option ${t===ft?'selected':''}>${esc(t)}</option>`).join('')}</select>
     <input id="acad-q" placeholder="بحث باسم الطالب" value="${esc(q)}"><span class="muted">${rows.length} طالب</span></div>

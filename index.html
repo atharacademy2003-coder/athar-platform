@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v53 finance-autorefresh -->
+<!-- build v61 mobile-nav -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -101,7 +101,7 @@ tr:hover td{background:#f8faf9}
 .toast{position:fixed;bottom:20px;right:20px;background:var(--ink);color:#fff;padding:11px 18px;border-radius:10px;font-size:14px;z-index:99;box-shadow:0 6px 20px #0004}
 .secret{background:#fff8e1;border:1px dashed var(--gold);border-radius:10px;padding:12px;font-size:14px;direction:ltr;text-align:center;font-weight:700}
 .empty{color:var(--muted);text-align:center;padding:26px 0;font-size:14px}
-@media(max-width:900px){.sidebar{width:64px}.sidebar .logo,.sidebar nav a span,.sidebar .who .nm{display:none}.main{margin-right:64px}.week{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:900px){.sidebar{position:sticky;top:0;right:0;bottom:auto;width:100%;height:auto;flex-direction:row;align-items:center;gap:6px;padding:0 6px}.sidebar .logo{display:none}.sidebar nav{display:flex;flex-direction:row;gap:4px;padding:6px 0;overflow-x:auto;-webkit-overflow-scrolling:touch;flex:1;white-space:nowrap}.sidebar nav a{margin:0;padding:8px 12px;font-size:13px;flex:0 0 auto;white-space:nowrap}.sidebar nav a span{display:inline}.sidebar .who{padding:0;border:0}.sidebar .who .nm{display:none}.sidebar .who .btn{margin:0;white-space:nowrap;font-size:12px;padding:6px 10px}.main{margin-right:0}.week{grid-template-columns:repeat(2,1fr)}}
 .fin2{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}@media(max-width:900px){.fin2{grid-template-columns:1fr}}
 .fcard{border:1px solid #e3e8e5;border-right:5px solid #9fb3a8;border-radius:10px;padding:10px 12px;margin-top:10px;background:#fff}.fcard.red{border-color:#c0392b;border-right-color:#c0392b;background:#fdecea}.fcard.yellow{border-color:#e0a800;border-right-color:#e0a800}.fcard.green{border-color:#2e7d32;border-right-color:#2e7d32}.fcard.old{opacity:.72;background:#f7f9f8;border-style:dashed}
 .chip{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11px;font-weight:700}

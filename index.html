@@ -213,7 +213,7 @@ function navItems(){
     ['#/my','حصصي'],['#/my-students','طلابي'],['#/my-account','حسابي'],['#/sessions','جدول الأسبوع'],['#/notifications','الإشعارات']];
   return [
     ['#/','الرئيسية'],['#/students','الطلاب'],['#/teachers','المعلمون'],['#/parents','أولياء الأمور'],
-    ['#/sessions','الحصص'],['#/daily','التقرير اليومي'],['#/packages','الباقات'],['#/finance','مالية الطلاب'],['#/finance2','مالية الطلاب ٢'],['#/sheet','حسابات الطلاب'],['#/notifications','الإشعارات']];
+    ['#/sessions','الحصص'],['#/daily','التقرير اليومي'],['#/packages','الباقات'],['#/finance','مالية الطلاب'],['#/finance2','مالية الطلاب ٢'],['#/sheet','حسابات الطلاب'],['#/academy-data','داتا الأكاديمية'],['#/notifications','الإشعارات']];
 }
 
 function render(){
@@ -241,7 +241,7 @@ function render(){
   </div>`;
   const V = document.getElementById('view');
   ({ '#/':viewDashboard, '#/students':viewStudents, '#/teachers':viewTeachers, '#/parents':viewParents,
-     '#/sessions':viewSessions, '#/daily':viewDaily, '#/packages':viewPackages, '#/finance':viewFinance, '#/finance2':viewFinance2, '#/sheet':viewSheet,
+     '#/sessions':viewSessions, '#/daily':viewDaily, '#/packages':viewPackages, '#/finance':viewFinance, '#/finance2':viewFinance2, '#/sheet':viewSheet, '#/academy-data':viewAcademyData,
      '#/my':viewMy, '#/my-students':viewMyStudents, '#/my-account':viewMyAccount, '#/notifications':viewNotifs,
      '#/reports':el=>viewStudentReports(el, rSid) }[r] || viewDashboard)(V);
 }
@@ -623,6 +623,52 @@ async function viewFinance2(V, silent){
   }
   html += '</div></div>';
   V.innerHTML = html;
+}
+
+const ACAD_FOLDER = 'https://drive.google.com/drive/folders/10JdPo0PeXg-fmGLEC3JsSailWgXWQ0hw';
+async function viewAcademyData(V, keep){
+  if(!keep) V.innerHTML = '<div class="empty">جار التحميل...</div>';
+  const { data: runs, error } = await sb.from('sheet_sync_runs').select('*').order('run_at',{ascending:false}).limit(1);
+  if(error) return err(error);
+  const run = (runs||[])[0];
+  const { data: reqs } = await sb.from('sheet_sync_requests').select('id,requested_at,done_at').is('done_at',null).order('requested_at',{ascending:false});
+  let items = [];
+  if(run){ const r = await sb.from('sheet_sync_items').select('kind,teacher,student,detail,applied').eq('run_id',run.id).limit(2000); if(r.error) return err(r.error); items = r.data||[]; }
+  const DN=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+  const tm = t => { if(!t) return '؟'; const [h,m]=t.split(':').map(Number); const ap=h>=12?'م':'ص'; return ((h%12)||12)+':'+String(m).padStart(2,'0')+' '+ap; };
+  const sch = d => d.ok ? Object.entries(d.days).sort((a,b)=>a[0]-b[0]).map(([k,v])=>DN[k]+' '+tm(v)).join(' · ') : '<span class="badge unpaid">يحتاج مراجعة</span> '+esc(d.sched||'');
+  const studs = items.filter(i=>i.kind==='student');
+  const by = k => items.filter(i=>i.kind===k);
+  const teachers = [...new Set(studs.map(s=>s.teacher))].sort();
+  const ft = S.acadTeacher||'';
+  const q = (S.acadQ||'').trim();
+  const rows = studs.filter(s=>(!ft||s.teacher===ft) && (!q || (s.student||'').includes(q)));
+  const st = run?.stats||{};
+  const ago = run ? new Date(run.run_at).toLocaleString('ar-EG',{timeZone:'Africa/Cairo',dateStyle:'medium',timeStyle:'short'}) : '—';
+  V.innerHTML = `
+  <div class="toolbar"><h2>داتا الأكاديمية</h2>
+    <a class="btn gold" target="_blank" rel="noopener" href="${ACAD_FOLDER}">فتح فولدر الدرايف (شيتات المعلمين)</a>
+    <button class="btn" data-action="acad-request">طلب تحديث الآن</button></div>
+  <div class="empty" style="text-align:right;padding:8px 12px">الشيتات هي المرجع: المنصة تقرأ منها الطلاب والمعلم، المواعيد (عمود «موعد الحصة»)، عدد حصص الشهر، المرحل، وكل حصة بتتكتب في خلية اليوم. آخر تحديث: <b>${ago}</b>.
+  ${(reqs||[]).length?`<br>⏳ فيه طلب تحديث مستني (${(reqs||[]).length}) وهيتنفذ في أقرب دورة.`:''}</div>
+  <div class="cards">
+    <div class="card"><div class="num">${st.students??0}</div><div class="lbl">طالب في الشيتات</div></div>
+    <div class="card"><div class="num">${st.new_students??0}</div><div class="lbl">طلاب جداد اتضافوا</div></div>
+    <div class="card"><div class="num">${st.new_entries??0}</div><div class="lbl">حصص جديدة اتسجلت من الشيت</div></div>
+    <div class="card"><div class="num">${st.conflicts??0}</div><div class="lbl">تعارضات (محتاجة قرار)</div></div>
+    <div class="card"><div class="num">${st.sched_ok??0}/${(st.sched_ok??0)+(st.sched_bad??0)}</div><div class="lbl">مواعيد مفهومة</div></div>
+    <div class="card"><div class="num">${st.pkg_mismatch??0}</div><div class="lbl">اختلاف في حجم الباقة</div></div>
+  </div>
+  ${['new_student','entry_conflict','pkg_mismatch','not_in_sheet'].some(k=>by(k).length)?`<div class="panel"><h3>محتاج انتباه</h3><table>${['new_student','entry_conflict','pkg_mismatch','not_in_sheet'].flatMap(k=>by(k).map(i=>`<tr><td>${({new_student:'طالب جديد',entry_conflict:'تعارض حصة',pkg_mismatch:'حجم الباقة',not_in_sheet:'مش في الشيت'})[k]}</td><td>${esc(i.teacher||'')}</td><td>${esc(i.student||'')}</td><td>${esc(JSON.stringify(i.detail).slice(0,140))}</td></tr>`)).join('')}</table></div>`:''}
+  ${by('new_entry').length?`<div class="panel"><h3>آخر حصص اتسجلت من الشيت</h3><table>${by('new_entry').map(i=>`<tr><td>${esc(i.teacher)}</td><td>${esc(i.student)}</td><td>${esc(i.detail.date)}</td><td>${i.detail.minutes} دقيقة</td></tr>`).join('')}</table></div>`:''}
+  <div class="toolbar"><select id="acad-t"><option value="">كل المعلمين</option>${teachers.map(t=>`<option ${t===ft?'selected':''}>${esc(t)}</option>`).join('')}</select>
+    <input id="acad-q" placeholder="بحث باسم الطالب" value="${esc(q)}"><span class="muted">${rows.length} طالب</span></div>
+  <table><tr><th>المعلم</th><th>الطالب</th><th>المواعيد (من الشيت)</th><th>حصص الشهر</th><th>المرحل</th><th>حصص اتعملت</th><th>دقائق</th><th>المرحل بعد الحصص</th></tr>
+  ${rows.map(s=>{const d=s.detail, done=d.entries||0, car=d.carried, left=car==null?null:car-done;
+    return `<tr><td>${esc(s.teacher)}</td><td>${esc(s.student)}</td><td>${sch({ok:d.ok,days:d.days,sched:d.sched})}</td><td>${d.month_sessions??''}</td><td>${car??''}</td><td>${done}</td><td>${d.minutes||0}</td><td>${left==null?'':(left>0?left+' باقي':'<span class="badge unpaid">خلص المرحل: مستحق للدفع</span>')}</td></tr>`}).join('')}
+  </table>`;
+  V.querySelector('#acad-t').onchange = e=>{ S.acadTeacher=e.target.value; viewAcademyData(V,true); };
+  V.querySelector('#acad-q').onchange = e=>{ S.acadQ=e.target.value; viewAcademyData(V,true); };
 }
 
 async function viewSheet(V){
@@ -1458,6 +1504,7 @@ document.addEventListener('click', async e=>{
   try{
     if(a==='logout'){ await sb.auth.signOut(); location.hash='#/'; }
     else if(a==='modal-close') closeModal();
+    else if(a==='acad-request'){ const {error}=await sb.from('sheet_sync_requests').insert({}); if(error) return err(error); toast('تم طلب التحديث'); viewAcademyData(document.getElementById('view'),true); }
     else if(a==='student-add') openStudentModal();
     else if(a==='student-edit') openStudentModal(id);
     else if(a==='teacher-add') openTeacherModal();

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v76 manual-status-only-on-touch -->
+<!-- build v77 packages-sort-by-month -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -585,6 +585,15 @@ let _pkgT=null;
 function pkgSearch(v){ clearTimeout(_pkgT); _pkgT=setTimeout(()=>{ const q=normName(v); const parts=q.split(' ').filter(Boolean); let n=0,tot=0;
   document.querySelectorAll('#pkg-tbl tr[data-n]').forEach(tr=>{ tot++; const t=tr.getAttribute('data-n'); const ok=parts.every(w=>t.indexOf(w)>=0); tr.style.display=ok?'':'none'; if(ok) n++; });
   const el=document.getElementById('pkg-q-n'); if(el) el.textContent = parts.length ? (n+' من '+tot) : ''; },80); }
+function pkgSort(v){ S.pkgSort = v==='date'?'date':'normal';
+  const tbl=document.getElementById('pkg-tbl'); if(!tbl) return;
+  const rows=[...tbl.querySelectorAll('tr[data-mk]')];
+  rows.sort((a,b)=>{ const ia=+a.dataset.i||0, ib=+b.dataset.i||0;
+    if(S.pkgSort!=='date') return ia-ib;
+    const ka=a.dataset.mk||'', kb=b.dataset.mk||'';
+    if(ka!==kb) return ka<kb?-1:1;
+    return ia-ib; });
+  rows.forEach(r=>tbl.appendChild(r)); }
 let _stuT=null;
 function stuSearch(v, sel, cnt, key){ if(key!=null) S[key]=v||''; clearTimeout(_stuT); _stuT=setTimeout(()=>{ const q=normName(v); const parts=q.split(' ').filter(Boolean); let n=0,tot=0;
   document.querySelectorAll(sel+' [data-n]').forEach(tr=>{ tot++; const t=tr.getAttribute('data-n'); const ok=parts.every(w=>t.indexOf(w)>=0); tr.style.display=ok?'':'none'; if(ok) n++; });
@@ -1284,14 +1293,14 @@ async function viewPackages(V){
     <div class="flex between mb"><h3 style="margin:0">الباقات</h3><button class="btn" data-action="pkg-add">+ باقة جديدة</button></div>
     ${(()=>{ const by={}; (pkgs||[]).forEach(p=>{ const c=p.currency; by[c]=by[c]||{price:0,paid:0,n:0,done:0}; const sm=(p.payments||[]).reduce((a,x)=>a+Number(x.amount),0); by[c].price+=Number(p.price||0); by[c].paid+=sm; by[c].n++; if(p.paid) by[c].done++; });
       return '<div class="flex mb" style="flex-wrap:wrap;gap:10px">'+Object.keys(by).map(c=>`<div class="sess" style="padding:10px 14px"><b>${CUR[c]||c}</b><div class="muted">${by[c].done} من ${by[c].n} باقات تم دفعها</div><div>المدفوع <b style="color:var(--green)">${fm(by[c].paid,c)}</b> · المتبقي <b style="color:var(--danger)">${fm(Math.max(0,by[c].price-by[c].paid),c)}</b></div></div>`).join('')+'</div>'; })()}
-    <div class="flex mb" style="gap:8px;align-items:center"><input id="pkg-q" type="search" placeholder="🔍 ابحث باسم الطالب" autocomplete="off" style="flex:1;min-width:0;max-width:360px;padding:10px 12px;font-size:16px" oninput="pkgSearch(this.value)"><span id="pkg-q-n" class="muted"></span></div>
+    <div class="flex mb" style="gap:8px;align-items:center"><input id="pkg-q" type="search" placeholder="🔍 ابحث باسم الطالب" autocomplete="off" style="flex:1;min-width:0;max-width:360px;padding:10px 12px;font-size:16px" oninput="pkgSearch(this.value)"><span id="pkg-q-n" class="muted"></span><select id="pkg-sort" onchange="pkgSort(this.value)" style="padding:10px 12px;font-size:15px"><option value="normal"${(S.pkgSort||"normal")==="normal"?" selected":""}>الترتيب العادي</option><option value="date"${S.pkgSort==="date"?" selected":""}>حسب التاريخ (الأقدم فوق)</option></select></div>
     <div style="overflow:auto"><table id="pkg-tbl"><tr><th>الطالب</th><th>المعلم</th><th>الشهر</th><th>الحصص (مستخدم/إجمالي)</th><th>المتبقي</th><th>الدفع</th><th>السعر</th><th>المدفوع</th><th>المتبقي للدفع</th><th>آخر دفعة</th><th>الحالة</th><th></th></tr>
-    ${(pkgs||[]).map(p=>{ const u = used[p.id]||0, rem = p.total_sessions-u;
+    ${(pkgs||[]).map((p,pi)=>{ const u = used[p.id]||0, rem = p.total_sessions-u;
       const sum = (p.payments||[]).reduce((a,x)=>a+Number(x.amount),0);
       const last = (p.payments||[]).map(x=>x.paid_on).sort().pop();
       const due = p.price!=null ? Math.max(0,Number(p.price)-sum) : null;
       const _t = p.student?.teacher; const tch = _t ? (((_t.first_name||'')+' '+(_t.last_name||'')).trim()) : '';
-      return `<tr data-n="${esc(normName(p.student?.full_name))}">
+      return `<tr data-n="${esc(normName(p.student?.full_name))}" data-i="${pi}" data-mk="${(p.started_at||'').slice(0,7)}">
       <td ${tapPay?`data-action="student-pay" data-id="${p.student_id}" data-pkg="${p.id}" title="كشف الحساب" style="cursor:pointer"`:''}><b>${esc(p.student?.full_name)}</b>${tapPay?' <span class="muted" style="font-size:10px">↗</span>':''}</td><td class="muted" style="font-size:11px;white-space:nowrap">${esc(tch||'—')}</td><td><span class="chip monthc">${monthLabel((p.started_at||'').slice(0,7))}</span></td><td>${u} / ${p.total_sessions}</td>
       <td><b style="color:${rem<=2?'var(--danger)':'var(--green)'}">${rem}</b></td>
       <td><span class="badge ${p.mode}">${MODE[p.mode]}</span></td>
@@ -1303,6 +1312,7 @@ async function viewPackages(V){
         <button class="btn sm" data-action="student-pay" data-id="${p.student_id}" data-pkg="${p.id}">كشف الحساب</button></td></tr>`; }).join('')}</table></div>
     <div class="muted mt">الحضور والغياب بدون عذر يخصمان من الباقة تلقائيا عند تسليم تقرير الحصة. الغياب بعذر لا يخصم. العملة يحددها المدير لكل باقة (ريال عماني / درهم / دولار).</div>
   </div>`;
+  pkgSort(S.pkgSort||'normal');
 }
 
 async function openPackageModal(id, backSid){

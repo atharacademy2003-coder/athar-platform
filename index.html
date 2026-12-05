@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v67 students-table-scroll -->
+<!-- build v68 sheet-auto-month -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -757,7 +757,7 @@ async function viewSheet(V){
     <div class="flex mb" style="gap:8px;align-items:center"><input id="sheet-q" type="search" placeholder="ابحث باسم الطالب" autocomplete="off" style="flex:1;min-width:0;max-width:360px;padding:10px 12px;font-size:16px" oninput="stuSearch(this.value,'#sheet-tbl','sheet-q-n')"><span id="sheet-q-n" class="muted"></span></div>
     <div class="muted mb">نفس شكل شيت «حسابات الطلاب»: كل طالب صف وكل شهر عمود (الخانة اليمين = مقدم، اليسار = مؤخر، الملوّن أخضر = مدفوع، الرمادي = لم يُدفع بعد). الصفوف الفوق ملخص كل شهر: الإجمالي والمدفوع والباقي، وصف للمقدم وصف للمؤخر.</div>
     <div class="xwrap"><table class="xl" id="sheet-tbl"><thead>
-      <tr><th class="xname" rowspan="2">اسم الطالب</th>${MN.map(m=>`<th colspan="2">${m}</th>`).join('')}</tr>
+      <tr><th class="xname" rowspan="2">اسم الطالب</th>${MN.map((m,mi)=>`<th colspan="2" data-m="${mi+1}">${m}</th>`).join('')}</tr>
       <tr>${MN.map(()=>'<th class="xs">مقدم</th><th class="xs">مؤخر</th>').join('')}</tr>
     </thead><tbody>
       ${sumRow('الاجمالي','tot')}
@@ -769,6 +769,9 @@ async function viewSheet(V){
       ${sec('postpaid','بيدفعوا مؤخر')}
     </tbody></table></div>
   </div>`;
+  const hotM=(()=>{ let m=0; stus.forEach(st=>Object.keys(st.months).forEach(k=>{ if(st.months[k].any && +k>m) m=+k; })); return m; })();
+  const wrap=V.querySelector('.xwrap'), hc=hotM?V.querySelector('th[data-m="'+hotM+'"]'):null;
+  if(wrap && hc){ const dr=hc.getBoundingClientRect(), wr=wrap.getBoundingClientRect(); wrap.scrollLeft += (dr.left - wr.left) - 6; }
   const ys=document.getElementById('sheetYear'); if(ys) ys.onchange=e=>{ S.sheetYear=e.target.value; render(); };
 }
 

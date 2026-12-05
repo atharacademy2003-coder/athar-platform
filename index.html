@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v66 search-all-student-pages -->
+<!-- build v67 students-table-scroll -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -896,7 +896,7 @@ async function viewStudents(V){
     <div class="flex between mb"><h3 style="margin:0">الطلاب (${data.length})</h3>
       ${isAdmin?'<button class="btn" data-action="student-add">+ إضافة طالب (مع ولي الأمر والباقة)</button>':''}</div>
     <div class="flex mb" style="gap:8px;align-items:center"><input id="stu-q" type="search" placeholder="ابحث باسم الطالب" autocomplete="off" style="flex:1;min-width:0;max-width:360px;padding:10px 12px;font-size:16px" oninput="stuSearch(this.value,'#stu-tbl','stu-q-n')"><span id="stu-q-n" class="muted"></span></div>
-    ${data.length?`<table id="stu-tbl"><tr><th>الاسم</th><th>النوع</th><th>البلد</th><th>المعلم</th><th>ولي الأمر</th><th>الموعد الأسبوعي</th><th>الحالة</th>${isAdmin?'<th></th>':''}</tr>
+    ${data.length?`<div style="overflow:auto"><table id="stu-tbl"><tr><th>الاسم</th><th>النوع</th><th>البلد</th><th>المعلم</th><th>ولي الأمر</th><th>الموعد الأسبوعي</th><th>الحالة</th>${isAdmin?'<th></th>':''}</tr>
     ${data.map(s=>`<tr data-n="${esc(normName(s.full_name))}">
       <td><b>${esc(s.full_name)}</b></td><td>${GENDER[s.gender]||'—'}</td><td>${esc(s.country||'—')}</td>
       <td>${s.teacher?esc(nm(s.teacher)):'—'}</td>
@@ -906,7 +906,7 @@ async function viewStudents(V){
       ${isAdmin?`<td class="flex"><button class="btn sm ghost" data-action="student-edit" data-id="${s.id}">تعديل</button>
         <button class="btn sm ghost" data-action="student-reports" data-id="${s.id}">التقارير</button>
         <button class="btn sm ghost" data-action="student-pay" data-id="${s.id}">كشف الحساب</button></td>`:''}
-    </tr>`).join('')}</table>`:'<div class="empty">لا يوجد طلاب بعد</div>'}
+    </tr>`).join('')}</table></div>`:'<div class="empty">لا يوجد طلاب بعد</div>'}
   </div>`;
 }
 

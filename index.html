@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v65 students-search-paycol -->
+<!-- build v66 search-all-student-pages -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -529,7 +529,7 @@ async function viewFinance(V, silent){
   const _tn = r=>{ const t=r.p.student.teacher; return t?_two(((t.first_name||'')+' '+(t.last_name||'')).trim()):''; };
   const _st = r => r.p.paid ? 'paid' : ((r.sec==='done'||r.u>=r.T) ? 'fin' : 'wait');
   const _col = {paid:['#2e7d32','#f1f8f2','دفع'], fin:['#c0392b','#fdf1f0','خلّص ولم يدفع'], wait:['#f39c12','#fff6e8','لم يدفع بعد']};
-  const card = (r, btn) => { const k=_st(r), c=_col[k]; return `<div class="fcard${r.p.superseded_at?' old':''}" style="font-size:11px;padding:4px 8px;margin-bottom:4px;border-right:4px solid ${c[0]};background:${c[1]}">
+  const card = (r, btn) => { const k=_st(r), c=_col[k]; return `<div class="fcard${r.p.superseded_at?' old':''}" data-n="${esc(normName(r.name))}" style="font-size:11px;padding:4px 8px;margin-bottom:4px;border-right:4px solid ${c[0]};background:${c[1]}">
     <div class="flex between" style="gap:6px"><span><b>${esc(_two(r.name))}</b> · ${esc(_tn(r))} · ${monthLabel(r.mk).split(' ')[0]}</span>
       <span style="color:${c[0]};font-weight:700;white-space:nowrap">${c[2]} · ${Math.min(r.u,r.T)}/${r.T}</span></div>
     ${_bar(Math.min(r.u,r.T),r.T)}
@@ -551,9 +551,11 @@ async function viewFinance(V, silent){
       <div class="fh red">${alertTitle} (${alert.length})</div>${alert.length?byMonth(alert,btns):'<div class="muted">'+alertNote+'</div>'}
       <div class="fh">لم يدفعوا (${pending.length})</div>${pending.length?byMonth(pending,btns):'<div class="muted">—</div>'}
       <div class="fh" style="color:var(--green)">دفعوا (${paidS.length})</div>${paidS.length?byMonth(paidS,()=> ''):'<div class="muted">—</div>'}</div>`; };
-  V.innerHTML = `<div class="fin1" style="font-size:12px"><div class="panel"><h3 style="margin:0 0 8px;font-size:15px">مالية الطلاب</h3>${topBoxes}</div>
+  V.innerHTML = `<div class="fin1" style="font-size:12px"><div class="panel"><h3 style="margin:0 0 8px;font-size:15px">مالية الطلاب</h3>
+  <div class="flex mb" style="gap:8px;align-items:center"><input id="fin1-q" type="search" placeholder="ابحث باسم الطالب" autocomplete="off" value="${esc(S.f1q||'')}" style="flex:1;min-width:0;max-width:360px;padding:10px 12px;font-size:16px" oninput="stuSearch(this.value,'#fin1-cards','fin1-q-n','f1q')"><span id="fin1-q-n" class="muted"></span></div>${topBoxes}</div>
   <div class="muted mb" style="font-size:11px">العداد بيحسب حصص الباقة النشطة: أخضر لحد ٧٥٪ من الباقة، أصفر بعدها، وأحمر عند اكتمال الباقة. «شهر كامل» = اكتمال حصص الباقة. كل بطاقة عليها اسم شهر الباقة (شهر بدايتها). أول ما الباقة تكتمل بتتقفل كسجل مالي بحالتها (دفعت/لم تُدفع) وبتبدأ الدورة الجديدة تلقائيا بعدّاد جديد وبطاقة جديدة باسم الشهر الجديد.</div>
-  <div class="fin2">${col('prepaid','بيدفعوا مقدم','خلّصوا الباقة بدون ما يدفعوا','لا أحد')}${col('postpaid','بيدفعوا مؤخر','لازم أطالبه بالدفع','لا أحد')}</div></div>`;
+  <div class="fin2" id="fin1-cards">${col('prepaid','بيدفعوا مقدم','خلّصوا الباقة بدون ما يدفعوا','لا أحد')}${col('postpaid','بيدفعوا مؤخر','لازم أطالبه بالدفع','لا أحد')}</div></div>`;
+  if(S.f1q) stuSearch(S.f1q,'#fin1-cards','fin1-q-n','f1q');
 }
 async function openFinPayModal(pkgId){
   const { data: p, error } = await sb.from('packages').select('*,student:students(full_name),payments:package_payments(amount)').eq('id',pkgId).single();
@@ -583,8 +585,8 @@ function pkgSearch(v){ clearTimeout(_pkgT); _pkgT=setTimeout(()=>{ const q=normN
   document.querySelectorAll('#pkg-tbl tr[data-n]').forEach(tr=>{ tot++; const t=tr.getAttribute('data-n'); const ok=parts.every(w=>t.indexOf(w)>=0); tr.style.display=ok?'':'none'; if(ok) n++; });
   const el=document.getElementById('pkg-q-n'); if(el) el.textContent = parts.length ? (n+' من '+tot) : ''; },80); }
 let _stuT=null;
-function stuSearch(v, sel, cnt){ clearTimeout(_stuT); _stuT=setTimeout(()=>{ const q=normName(v); const parts=q.split(' ').filter(Boolean); let n=0,tot=0;
-  document.querySelectorAll(sel+' tr[data-n]').forEach(tr=>{ tot++; const t=tr.getAttribute('data-n'); const ok=parts.every(w=>t.indexOf(w)>=0); tr.style.display=ok?'':'none'; if(ok) n++; });
+function stuSearch(v, sel, cnt, key){ if(key!=null) S[key]=v||''; clearTimeout(_stuT); _stuT=setTimeout(()=>{ const q=normName(v); const parts=q.split(' ').filter(Boolean); let n=0,tot=0;
+  document.querySelectorAll(sel+' [data-n]').forEach(tr=>{ tot++; const t=tr.getAttribute('data-n'); const ok=parts.every(w=>t.indexOf(w)>=0); tr.style.display=ok?'':'none'; if(ok) n++; });
   const el=document.getElementById(cnt); if(el) el.textContent = parts.length ? (n+' من '+tot) : ''; },80); }
 
 /* ================= STUDENTS SHEET (admin accounting) ================= */
@@ -619,7 +621,7 @@ async function viewFinance2(V, silent){
     const lbl = !paid ? '' : (c.sec==='start'
       ? ` <span class="modelbl" role="button" tabindex="0" aria-label="تبديل مقدم مؤخر" data-action="f2-mode" data-sid="${p.student_id}" data-v="${mode}" title="اضغط للتبديل بين مقدم ومؤخر" style="cursor:pointer">(بيدفع ${mode==='postpaid'?'مؤخر':'مقدم'})</span>`
       : ' <span class="modelbl">(بيدفع مؤخر)</span>');
-    return `<div class="fcard">
+    return `<div class="fcard" data-n="${esc(normName(p.student.full_name))}">
       <div class="flex between"><span><b>${esc(p.student.full_name)}</b>${lbl}</span>
         <span class="pmarks"><span class="pcr ${paid?'ok':''}" role="button" tabindex="0" aria-label="تسجيل الدفع" title="دفع — اضغط للتسجيل" data-action="f2-paid" data-id="${p.id}" data-v="1" data-price="${p.price||0}" data-cur="${p.currency||''}" style="cursor:pointer">${paid?'✓':''}</span><span class="psq ${!paid?'bad':''}" role="button" tabindex="0" aria-label="لم يدفع" title="لم يدفع — اضغط للإلغاء" data-action="f2-paid" data-id="${p.id}" data-v="0" style="cursor:pointer">${!paid?'✗':''}</span></span></div>
       ${bar(c.u,c.T)}
@@ -630,6 +632,7 @@ async function viewFinance2(V, silent){
   const chip = (c,cls)=>`<span class="payb ${cls}" style="margin-left:6px;margin-bottom:4px">${cls==='unpaid'?'✗':'•'} ${chipLabel(c.p)}</span>`;
   let html = `<div class="panel">
     <div class="flex between mb"><h3 style="margin:0">مالية الطلاب ٢</h3></div>
+    <div class="flex mb" style="gap:8px;align-items:center"><input id="fin2-q" type="search" placeholder="ابحث باسم الطالب" autocomplete="off" value="${esc(S.f2q||'')}" style="flex:1;min-width:0;max-width:360px;padding:10px 12px;font-size:16px" oninput="stuSearch(this.value,'#fin2-cards','fin2-q-n','f2q')"><span id="fin2-q-n" class="muted"></span></div>
     <div class="muted mb">كل عمود هو رقم الشهر (الدورة) للطالب: الشهر (1) أول باقة ليه، (2) ثاني باقة… وتحت كل شهر: «بدأ» (قبل آخر حصتين)، «على وشك الانتهاء» (دخل في آخر حصتين)، «انتهى» (اكتملت الباقة). علامات كل كارت (اضغط عليها للتحكم): ○ دفع (دوس عليها تتظلل خضرا ✓ ويتسجل الدفع) و□ لم يدفع (دوس عليها تتظلل حمرا ✗ ويتلغى الدفع). لو دفع وهو في «بدأ» يتكتب بعد اسمه (بيدفع مقدم)، ولو دفع في «على وشك الانتهاء» أو «انتهى» يتكتب (بيدفع مؤخر).</div>
     <div class="fsec done"><div class="fsech">مؤخر (${ud.length})</div>
       <div class="muted" style="font-size:11px;margin-bottom:5px">(الناس اللي دخلت خانة انتهى ولسه ما دفعتش)</div>
@@ -637,7 +640,7 @@ async function viewFinance2(V, silent){
     <div class="fsec start"><div class="fsech">مقدم (${adv.length})</div>
       <div class="muted" style="font-size:11px;margin-bottom:5px">(بيدفع مقدم — في الشهر الأول: كل اللي في «بدأ» ولسه ما دفعوش · من الشهر الثاني والتالت والرابع: اللي في «بدأ» ولسه ما دفع ومحدد إنه بيدفع مقدم)</div>
       ${adv.length ? adv.map(c=>chip(c,'paid')).join('') : '<span class="payb paid">✓ مفيش</span>'}</div>
-    <div class="fcols">`;
+    <div class="fcols" id="fin2-cards">`;
   for(let i=1;i<=maxIdx;i++){
     const col = cards.filter(c=>c.idx===i);
     html += `<div class="fcol"><div class="fcolh">الشهر (${i})</div>`;
@@ -647,6 +650,7 @@ async function viewFinance2(V, silent){
   }
   html += '</div></div>';
   V.innerHTML = html;
+  if(S.f2q) stuSearch(S.f2q,'#fin2-cards','fin2-q-n','f2q');
 }
 
 const ACAD_FOLDER = 'https://drive.google.com/drive/folders/10JdPo0PeXg-fmGLEC3JsSailWgXWQ0hw';

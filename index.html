@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v70 payment-mode-per-month -->
+<!-- build v71 price-and-status-in-payment -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -1096,6 +1096,8 @@ async function openPaymentsModal(sid, pkgSel){
     <div class="row"><div class="field"><label>النوع</label><select name="kind">${Object.entries(PAY_KIND).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
     <div class="field"><label>الباقة</label><select name="package_id">${pks.map(p=>`<option value="${p.id}" ${p.id===cur.id?'selected':''}>${monthLabel((p.started_at||'').slice(0,7))} · ${p.total_sessions} حصة · ${p.price!=null?fm(p.price,p.currency):'بدون سعر'}${p.active?'':' · منتهية'}</option>`).join('')}</select></div>
     <div class="field"><label>المبلغ *</label><input name="amount" type="number" step="0.01" min="0.01" required></div></div>
+    <div class="row"><div class="field"><label>سعر الباقة</label><input name="pkg_price" type="number" step="0.01" min="0" placeholder="اتركه فاضي لو السعر مش محدد" value="${cur.price!=null?toMajor(cur.price,cur.currency):''}"></div>
+    <div class="field"><label>حالة الباقة</label><select name="pkg_status"><option value="1" selected>مكتملة</option><option value="0">غير مكتملة</option></select></div></div>
     <div class="row"><div class="field"><label>التاريخ</label><input name="paid_on" type="date" value="${today()}" required></div>
     <div class="field"><label>طريقة الدفع</label><select name="method"><option value="">—</option>${PAY_METHODS.map(m=>`<option>${m}</option>`).join('')}</select></div>
     <div class="field"><label id="noteLbl">ملاحظة</label><input name="note"></div></div>
@@ -1103,6 +1105,7 @@ async function openPaymentsModal(sid, pkgSel){
     <div class="muted mt">القيود ما بتتمسحش ولا بتتعدل: التصحيح بيتم بزر «عكس» وبيتسجل قيد عكسي. الخصم والمنحة لازم يتكتب سببهم في الملاحظة.</div>
    </form>`, true);
   const fm_ = document.getElementById('payForm');
+  fm_.package_id.onchange = ()=>{ const pp=pks.find(x=>x.id===fm_.package_id.value); if(pp){ fm_.pkg_price.value = pp.price!=null?toMajor(pp.price,pp.currency):''; } };
   fm_.kind.onchange = ()=>{ document.getElementById('noteLbl').textContent = fm_.kind.value==='payment'?'ملاحظة':'السبب *'; };
   fm_.onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
@@ -1111,6 +1114,14 @@ async function openPaymentsModal(sid, pkgSel){
     const { error } = await sb.from('package_payments').insert({ package_id:pkg.id, amount:toMinor(f.get('amount'),pkg.currency), currency:pkg.currency,
       paid_on:f.get('paid_on'), method:f.get('method')||null, note:(f.get('note')||'').trim()||null, kind });
     if(error) return err(error);
+    const patch = {};
+    const ptxt = String(f.get('pkg_price')||'').trim();
+    const curPrice = pkg.price!=null ? Number(pkg.price) : null;
+    const newPrice = ptxt==='' ? null : toMinor(ptxt, pkg.currency);
+    if(newPrice !== curPrice) patch.price = newPrice;
+    const stVal = f.get('pkg_status')==='1';
+    if(stVal !== !!pkg.paid){ patch.paid = stVal; patch.status_manual = true; }
+    if(Object.keys(patch).length){ const { error:e2 } = await sb.from('packages').update(patch).eq('id', pkg.id); if(e2) return err(e2); }
     toast('تم تسجيل القيد'); openPaymentsModal(sid, pkg.id); if(S.route==='#/packages') render();
   };
 }
@@ -1290,12 +1301,15 @@ async function openPackageModal(id, backSid){
     <div class="field"><label>العملة</label><select name="currency">${curOpts(p.currency)}</select></div>
     <div class="field"><label>تاريخ البدء</label><input name="started_at" type="date" value="${p.started_at}"></div></div>
     <div class="row"><div class="field"><label>الحالة</label><select name="active"><option value="true" ${p.active?'selected':''}>نشطة</option><option value="false" ${!p.active?'selected':''}>منتهية</option></select></div>
+    <div class="field"><label>حالة الباقة</label><select name="pkg_status"><option value="1" ${(!id||p.paid)?'selected':''}>مكتملة</option><option value="0" ${(id&&!p.paid)?'selected':''}>غير مكتملة</option></select></div>
     <div class="field"><label>ملاحظات</label><input name="notes" value="${esc(p.notes||'')}"></div></div>
     <div class="flex mt"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div></form>`);
   document.getElementById('pkForm').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
     const body = { total_sessions:+f.get('total_sessions'), mode:f.get('mode'), price:f.get('price')?toMinor(f.get('price'),f.get('currency')):null,
       currency:f.get('currency'), started_at:f.get('started_at')||today(), active:f.get('active')==='true', notes:f.get('notes')||null };
+    const _st = f.get('pkg_status')==='1';
+    if(_st !== !!p.paid){ body.paid = _st; body.status_manual = true; }
     const { error } = id ? await sb.from('packages').update(body).eq('id',id) : await sb.from('packages').insert({ ...body, student_id:f.get('student_id') });
     if(error) return err(error);
     closeModal(); toast('تم الحفظ'); if(backSid) openPaymentsModal(backSid, id); if(S.route==='#/packages'||!backSid) render();

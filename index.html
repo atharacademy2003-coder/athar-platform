@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v62 add-teacher-sheet-link -->
+<!-- build v63 packages-name-search -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -577,6 +577,11 @@ async function openFinPayModal(pkgId){
 }
 
 /* ================= PACKAGES ================= */
+function normName(x){ return String(x||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/[ىئ]/g,'ي').replace(/ؤ/g,'و').replace(/\s+/g,' ').trim().toLowerCase(); }
+let _pkgT=null;
+function pkgSearch(v){ clearTimeout(_pkgT); _pkgT=setTimeout(()=>{ const q=normName(v); const parts=q.split(' ').filter(Boolean); let n=0,tot=0;
+  document.querySelectorAll('#pkg-tbl tr[data-n]').forEach(tr=>{ tot++; const t=tr.getAttribute('data-n'); const ok=parts.every(w=>t.indexOf(w)>=0); tr.style.display=ok?'':'none'; if(ok) n++; });
+  const el=document.getElementById('pkg-q-n'); if(el) el.textContent = parts.length ? (n+' من '+tot) : ''; },80); }
 
 /* ================= STUDENTS SHEET (admin accounting) ================= */
 async function viewFinance2(V, silent){
@@ -1237,11 +1242,12 @@ async function viewPackages(V){
     <div class="flex between mb"><h3 style="margin:0">الباقات</h3><button class="btn" data-action="pkg-add">+ باقة جديدة</button></div>
     ${(()=>{ const by={}; (pkgs||[]).forEach(p=>{ const c=p.currency; by[c]=by[c]||{price:0,paid:0,n:0,done:0}; const sm=(p.payments||[]).reduce((a,x)=>a+Number(x.amount),0); by[c].price+=Number(p.price||0); by[c].paid+=sm; by[c].n++; if(p.paid) by[c].done++; });
       return '<div class="flex mb" style="flex-wrap:wrap;gap:10px">'+Object.keys(by).map(c=>`<div class="sess" style="padding:10px 14px"><b>${CUR[c]||c}</b><div class="muted">${by[c].done} من ${by[c].n} باقات تم دفعها</div><div>المدفوع <b style="color:var(--green)">${fm(by[c].paid,c)}</b> · المتبقي <b style="color:var(--danger)">${fm(Math.max(0,by[c].price-by[c].paid),c)}</b></div></div>`).join('')+'</div>'; })()}
-    <div style="overflow:auto"><table><tr><th>الطالب</th><th>الشهر</th><th>الحصص (مستخدم/إجمالي)</th><th>المتبقي</th><th>الدفع</th><th>السعر</th><th>المدفوع</th><th>المتبقي للدفع</th><th>آخر دفعة</th><th>الحالة</th><th></th></tr>
+    <div class="flex mb" style="gap:8px;align-items:center"><input id="pkg-q" type="search" placeholder="🔍 ابحث باسم الطالب" autocomplete="off" style="flex:1;min-width:0;max-width:360px;padding:10px 12px;font-size:16px" oninput="pkgSearch(this.value)"><span id="pkg-q-n" class="muted"></span></div>
+    <div style="overflow:auto"><table id="pkg-tbl"><tr><th>الطالب</th><th>الشهر</th><th>الحصص (مستخدم/إجمالي)</th><th>المتبقي</th><th>الدفع</th><th>السعر</th><th>المدفوع</th><th>المتبقي للدفع</th><th>آخر دفعة</th><th>الحالة</th><th></th></tr>
     ${(pkgs||[]).map(p=>{ const u = used[p.id]||0, rem = p.total_sessions-u;
       const sum = (p.payments||[]).reduce((a,x)=>a+Number(x.amount),0);
       const last = (p.payments||[]).map(x=>x.paid_on).sort().pop();
-      const due = p.price!=null ? Math.max(0,Number(p.price)-sum) : null; return `<tr>
+      const due = p.price!=null ? Math.max(0,Number(p.price)-sum) : null; return `<tr data-n="${esc(normName(p.student?.full_name))}">
       <td><b>${esc(p.student?.full_name)}</b></td><td><span class="chip monthc">${monthLabel((p.started_at||'').slice(0,7))}</span></td><td>${u} / ${p.total_sessions}</td>
       <td><b style="color:${rem<=2?'var(--danger)':'var(--green)'}">${rem}</b></td>
       <td><span class="badge ${p.mode}">${MODE[p.mode]}</span></td>

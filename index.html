@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v75 statement-usage-and-row-jump -->
+<!-- build v76 manual-status-only-on-touch -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -1109,7 +1109,9 @@ async function openPaymentsModal(sid, pkgSel){
     <div class="muted mt">القيود ما بتتمسحش ولا بتتعدل: التصحيح بيتم بزر «عكس» وبيتسجل قيد عكسي. الخصم والمنحة لازم يتكتب سببهم في الملاحظة.</div>
    </form>`, true);
   const fm_ = document.getElementById('payForm');
-  fm_.package_id.onchange = ()=>{ const pp=pks.find(x=>x.id===fm_.package_id.value); if(pp){ fm_.pkg_price.value = pp.price!=null?toMajor(pp.price,pp.currency):''; fm_.pkg_sessions.value = pp.total_sessions||''; } };
+  let _statusTouched = false;
+  fm_.pkg_status.onchange = ()=>{ _statusTouched = true; };
+  fm_.package_id.onchange = ()=>{ _statusTouched = false; const pp=pks.find(x=>x.id===fm_.package_id.value); if(pp){ fm_.pkg_price.value = pp.price!=null?toMajor(pp.price,pp.currency):''; fm_.pkg_sessions.value = pp.total_sessions||''; fm_.pkg_status.value = pp.paid?'1':'0'; } };
   fm_.kind.onchange = ()=>{ document.getElementById('noteLbl').textContent = fm_.kind.value==='payment'?'ملاحظة':'السبب *'; };
   fm_.onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
@@ -1124,7 +1126,7 @@ async function openPaymentsModal(sid, pkgSel){
     const newPrice = ptxt==='' ? null : toMinor(ptxt, pkg.currency);
     if(newPrice !== curPrice) patch.price = newPrice;
     const stVal = f.get('pkg_status')==='1';
-    if(stVal !== !!pkg.paid){ patch.paid = stVal; patch.status_manual = true; }
+    if(_statusTouched && stVal !== !!pkg.paid){ patch.paid = stVal; patch.status_manual = true; }
     const sessTxt = String(f.get('pkg_sessions')||'').trim();
     const newSess = sessTxt==='' ? null : Math.max(1, Math.round(Number(sessTxt)));
     if(newSess!=null && newSess !== Number(pkg.total_sessions)) patch.total_sessions = newSess;

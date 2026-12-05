@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v64 statement-price-edit -->
+<!-- build v65 students-search-paycol -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -121,7 +121,7 @@ tr:hover td{background:#f8faf9}
 .xl tr.xsum td{background:#f2f6f3;font-weight:700}
 .xl tr.xsec td{background:var(--green);color:#fff;font-weight:700;text-align:right}
 .xl td.xm{color:var(--green);font-weight:800}
-.xl td.xmk{min-width:36px}.xl td.xmk.xpaid{background:#2e7d32;color:#fff;font-size:10px;font-weight:700}.xl td.xmk.xfin,.xl td.xmk.xwait{background:#e4e8e6}
+.xl td.xmk{min-width:36px}.xl td.xmk.xpaid{background:#2e7d32;color:#fff;font-size:10px;font-weight:700}.xl td.xmk.xfin,.xl td.xmk.xwait{background:#e4e8e6}.xl td.xmk.xpart{background:#fde68a;color:#7c2d12;font-size:10px;font-weight:700}
 
 .fcols{display:flex;gap:8px;overflow-x:auto;align-items:flex-start;padding-bottom:8px}
 .fcol{min-width:196px;flex:0 0 196px;background:#f7faf8;border:1px solid #dde3ea;border-radius:10px;padding:6px}
@@ -582,6 +582,10 @@ let _pkgT=null;
 function pkgSearch(v){ clearTimeout(_pkgT); _pkgT=setTimeout(()=>{ const q=normName(v); const parts=q.split(' ').filter(Boolean); let n=0,tot=0;
   document.querySelectorAll('#pkg-tbl tr[data-n]').forEach(tr=>{ tot++; const t=tr.getAttribute('data-n'); const ok=parts.every(w=>t.indexOf(w)>=0); tr.style.display=ok?'':'none'; if(ok) n++; });
   const el=document.getElementById('pkg-q-n'); if(el) el.textContent = parts.length ? (n+' من '+tot) : ''; },80); }
+let _stuT=null;
+function stuSearch(v, sel, cnt){ clearTimeout(_stuT); _stuT=setTimeout(()=>{ const q=normName(v); const parts=q.split(' ').filter(Boolean); let n=0,tot=0;
+  document.querySelectorAll(sel+' tr[data-n]').forEach(tr=>{ tot++; const t=tr.getAttribute('data-n'); const ok=parts.every(w=>t.indexOf(w)>=0); tr.style.display=ok?'':'none'; if(ok) n++; });
+  const el=document.getElementById(cnt); if(el) el.textContent = parts.length ? (n+' من '+tot) : ''; },80); }
 
 /* ================= STUDENTS SHEET (admin accounting) ================= */
 async function viewFinance2(V, silent){
@@ -732,11 +736,13 @@ async function viewSheet(V){
   const sumRow=(label,kind)=>`<tr class="xsum"><td class="xname">${label}</td>${MN.map((_,i)=>`<td colspan="2">${line(i+1,kind)}</td>`).join('')}</tr>`;
   const two=x=>String(x||'').replace(/^\s*تجريبي\s*\d+\s*-\s*/,'').trim().split(/\s+/).slice(0,2).join(' ');
   const tnm=t=>t?two(((t.first_name||'')+' '+(t.last_name||'')).trim()):'';
-  const stuRow=st=>`<tr><td class="xname">${esc(two(st.name))}${tnm(st.teacher)?' · '+esc(tnm(st.teacher)):''}${st.lastMk?' · '+monthLabel(st.lastMk).split(' ')[0]:''}</td>${MN.map((_,i)=>{ const mm=st.months[i+1];
+  const stuRow=st=>`<tr data-n="${esc(normName(st.name))}"><td class="xname">${esc(two(st.name))}${tnm(st.teacher)?' · '+esc(tnm(st.teacher)):''}${st.lastMk?' · '+monthLabel(st.lastMk).split(' ')[0]:''}</td>${MN.map((_,i)=>{ const mm=st.months[i+1];
       if(!mm||!mm.any) return '<td></td><td></td>';
-      const paid = mm.allPaid;
+      const paid = mm.allPaid, pamt = mm.paidAmt||0;
       const CURW={OMR:'ريال',AED:'درهم',USD:'$',EGP:'ج.م'};
-      const mk = `<td class="xmk ${paid?'xpaid':(mm.fin?'xfin':'xwait')}"${paid?' title="مدفوع"':(mm.fin?' title="انتهت الباقة ولم تُدفع"':' title="لم يُدفع بعد"')}>${paid&&mm.paidAmt>0?nf(mm.paidAmt,mm.cur)+' '+(CURW[mm.cur]||mm.cur):''}</td>`;
+      const pcls = paid?'xpaid':(pamt>0?'xpart':(mm.fin?'xfin':'xwait'));
+      const pttl = paid?'مدفوع':(pamt>0?('دفع جزئي: '+nf(pamt,mm.cur)+' من '+nf(mm.amt,mm.cur)):(mm.fin?'انتهت الباقة ولم تُدفع':'لم يُدفع بعد'));
+      const mk = `<td class="xmk ${pcls}" title="${pttl}">${pamt>0?nf(pamt,mm.cur)+' '+(CURW[mm.cur]||mm.cur):''}</td>`;
       return st.mode==='postpaid' ? '<td></td>'+mk : mk+'<td></td>'; }).join('')}</tr>`;
   const sec=(mode,title)=>{ const list=stus.filter(s=>s.mode===mode);
     return `<tr class="xsec"><td class="xname">${title}</td><td colspan="24">${list.length} طالب</td></tr>` +
@@ -744,8 +750,9 @@ async function viewSheet(V){
   V.innerHTML = `<div class="panel">
     <div class="flex between mb"><h3 style="margin:0">حسابات الطلاب · سنة ${yr}</h3>
       ${years.length>1?`<select id="sheetYear" style="width:auto">${years.map(y=>`<option value="${y}" ${y===yr?'selected':''}>${y}</option>`).join('')}</select>`:''}</div>
+    <div class="flex mb" style="gap:8px;align-items:center"><input id="sheet-q" type="search" placeholder="ابحث باسم الطالب" autocomplete="off" style="flex:1;min-width:0;max-width:360px;padding:10px 12px;font-size:16px" oninput="stuSearch(this.value,'#sheet-tbl','sheet-q-n')"><span id="sheet-q-n" class="muted"></span></div>
     <div class="muted mb">نفس شكل شيت «حسابات الطلاب»: كل طالب صف وكل شهر عمود (الخانة اليمين = مقدم، اليسار = مؤخر، الملوّن أخضر = مدفوع، الرمادي = لم يُدفع بعد). الصفوف الفوق ملخص كل شهر: الإجمالي والمدفوع والباقي، وصف للمقدم وصف للمؤخر.</div>
-    <div class="xwrap"><table class="xl"><thead>
+    <div class="xwrap"><table class="xl" id="sheet-tbl"><thead>
       <tr><th class="xname" rowspan="2">اسم الطالب</th>${MN.map(m=>`<th colspan="2">${m}</th>`).join('')}</tr>
       <tr>${MN.map(()=>'<th class="xs">مقدم</th><th class="xs">مؤخر</th>').join('')}</tr>
     </thead><tbody>
@@ -884,8 +891,9 @@ async function viewStudents(V){
   <div class="panel">
     <div class="flex between mb"><h3 style="margin:0">الطلاب (${data.length})</h3>
       ${isAdmin?'<button class="btn" data-action="student-add">+ إضافة طالب (مع ولي الأمر والباقة)</button>':''}</div>
-    ${data.length?`<table><tr><th>الاسم</th><th>النوع</th><th>البلد</th><th>المعلم</th><th>ولي الأمر</th><th>الموعد الأسبوعي</th><th>الحالة</th>${isAdmin?'<th></th>':''}</tr>
-    ${data.map(s=>`<tr>
+    <div class="flex mb" style="gap:8px;align-items:center"><input id="stu-q" type="search" placeholder="ابحث باسم الطالب" autocomplete="off" style="flex:1;min-width:0;max-width:360px;padding:10px 12px;font-size:16px" oninput="stuSearch(this.value,'#stu-tbl','stu-q-n')"><span id="stu-q-n" class="muted"></span></div>
+    ${data.length?`<table id="stu-tbl"><tr><th>الاسم</th><th>النوع</th><th>البلد</th><th>المعلم</th><th>ولي الأمر</th><th>الموعد الأسبوعي</th><th>الحالة</th>${isAdmin?'<th></th>':''}</tr>
+    ${data.map(s=>`<tr data-n="${esc(normName(s.full_name))}">
       <td><b>${esc(s.full_name)}</b></td><td>${GENDER[s.gender]||'—'}</td><td>${esc(s.country||'—')}</td>
       <td>${s.teacher?esc(nm(s.teacher)):'—'}</td>
       <td>${esc(s.parent?.full_name||'—')}</td>
@@ -1077,7 +1085,7 @@ async function openPaymentsModal(sid, pkgSel){
      <td>${(!isRev && !reversed)?`<button class="btn sm danger" data-action="pay-rev" data-id="${x.id}" data-sid="${sid}">عكس</button>`:(reversed?'<span class="muted">اتعكس</span>':'')}</td></tr>`; }).join('')}</table>`:'<div class="muted">لا توجد قيود مسجلة</div>'}
    <form id="payForm" class="mt"><h4>تسجيل قيد جديد</h4>
     <div class="row"><div class="field"><label>النوع</label><select name="kind">${Object.entries(PAY_KIND).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
-    <div class="field"><label>الباقة</label><select name="package_id">${pks.map(p=>`<option value="${p.id}" ${p.id===cur.id?'selected':''}>${monthLabel((p.started_at||'').slice(0,7))} · ${p.total_sessions} حصة · ${p.currency}</option>`).join('')}</select></div>
+    <div class="field"><label>الباقة</label><select name="package_id">${pks.map(p=>`<option value="${p.id}" ${p.id===cur.id?'selected':''}>${monthLabel((p.started_at||'').slice(0,7))} · ${p.total_sessions} حصة · ${p.price!=null?fm(p.price,p.currency):'بدون سعر'}${p.active?'':' · منتهية'}</option>`).join('')}</select></div>
     <div class="field"><label>المبلغ *</label><input name="amount" type="number" step="0.01" min="0.01" required></div></div>
     <div class="row"><div class="field"><label>التاريخ</label><input name="paid_on" type="date" value="${today()}" required></div>
     <div class="field"><label>طريقة الدفع</label><select name="method"><option value="">—</option>${PAY_METHODS.map(m=>`<option>${m}</option>`).join('')}</select></div>

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v79 date-sort-unpaid-first -->
+<!-- build v80 disable-student-from-package -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -589,6 +589,8 @@ function pkgSort(v){ S.pkgSort = v==='date'?'date':'normal';
   const tbl=document.getElementById('pkg-tbl'); if(!tbl) return;
   const rows=[...tbl.querySelectorAll('tr[data-mk]')];
   rows.sort((a,b)=>{ const ia=+a.dataset.i||0, ib=+b.dataset.i||0;
+    const da=+a.dataset.ds||0, db=+b.dataset.ds||0;
+    if(da!==db) return da-db;
     if(S.pkgSort!=='date') return ia-ib;
     const ka=a.dataset.mk||'', kb=b.dataset.mk||'';
     if(ka!==kb) return ka<kb?-1:1;
@@ -1285,7 +1287,7 @@ async function viewDaily(V){
 async function viewPackages(V){
   V.innerHTML = '<div class="empty">جار التحميل...</div>';
   const [{ data: pkgs, error }, { data: debits }] = await Promise.all([
-    sb.from('packages').select('*,student:students(full_name,teacher:profiles!students_teacher_id_fkey(first_name,last_name)),payments:package_payments(amount,paid_on)').order('created_at',{ascending:false}),
+    sb.from('packages').select('*,student:students(full_name,status,teacher:profiles!students_teacher_id_fkey(first_name,last_name)),payments:package_payments(amount,paid_on)').order('created_at',{ascending:false}),
     sb.from('package_counters').select('package_id,used_sessions') ]);
   if(error) return err(error);
   const used = {}; (debits||[]).forEach(d=>used[d.package_id]=d.used_sessions);
@@ -1302,8 +1304,8 @@ async function viewPackages(V){
       const last = (p.payments||[]).map(x=>x.paid_on).sort().pop();
       const due = p.price!=null ? Math.max(0,Number(p.price)-sum) : null;
       const _t = p.student?.teacher; const tch = _t ? (((_t.first_name||'')+' '+(_t.last_name||'')).trim()) : '';
-      return `<tr data-n="${esc(normName(p.student?.full_name))}" data-i="${pi}" data-mk="${(p.started_at||'').slice(0,7)}" data-pd="${p.paid?1:0}">
-      <td ${tapPay?`data-action="student-pay" data-id="${p.student_id}" data-pkg="${p.id}" title="كشف الحساب" style="cursor:pointer"`:''}><b>${esc(p.student?.full_name)}</b>${tapPay?' <span class="muted" style="font-size:10px">↗</span>':''}</td><td class="muted" style="font-size:11px;white-space:nowrap">${esc(tch||'—')}</td><td><span class="chip monthc">${monthLabel((p.started_at||'').slice(0,7))}</span></td><td>${u} / ${p.total_sessions}</td>
+      return `<tr data-n="${esc(normName(p.student?.full_name))}" data-i="${pi}" data-mk="${(p.started_at||'').slice(0,7)}" data-pd="${p.paid?1:0}" data-ds="${p.student?.status==='disabled'?1:0}">
+      <td ${tapPay?`data-action="student-pay" data-id="${p.student_id}" data-pkg="${p.id}" title="كشف الحساب" style="cursor:pointer"`:''}><b>${esc(p.student?.full_name)}</b>${p.student?.status==='disabled'?' <span class="badge disabled">معطل</span>':''}${tapPay?' <span class="muted" style="font-size:10px">↗</span>':''}</td><td class="muted" style="font-size:11px;white-space:nowrap">${esc(tch||'—')}</td><td><span class="chip monthc">${monthLabel((p.started_at||'').slice(0,7))}</span></td><td>${u} / ${p.total_sessions}</td>
       <td><b style="color:${rem<=2?'var(--danger)':'var(--green)'}">${rem}</b></td>
       <td><span class="badge ${p.mode}">${MODE[p.mode]}</span></td>
       <td>${fm(p.price,p.currency)}</td><td>${fm(sum,p.currency)}</td>
@@ -1321,6 +1323,8 @@ async function openPackageModal(id, backSid){
   const { data: studs } = await sb.from('students').select('id,full_name,teacher:profiles!students_teacher_id_fkey(first_name,last_name)').eq('status','active').order('full_name');
   let p = { total_sessions:12, mode:'prepaid', currency:'EGP', active:true, started_at:today() };
   if(id){ const { data, error } = await sb.from('packages').select('*').eq('id',id).single(); if(error) return err(error); p = data; }
+  let stuStatus = null;
+  if(id && p.student_id){ const { data: st } = await sb.from('students').select('status').eq('id',p.student_id).single(); if(st) stuStatus = st.status; }
   openModal(`<h3>${id?'تعديل باقة':'باقة جديدة'}</h3><form id="pkForm">
     <div class="field"><label>الطالب</label><select name="student_id" ${id?'disabled':''}>${(studs||[]).map(s=>{ const _t=s.teacher; const tn=_t?(((_t.first_name||'')+' '+(_t.last_name||'')).trim()):''; return `<option value="${s.id}" ${p.student_id===s.id?'selected':''}>${esc(s.full_name)}${tn?' · '+esc(tn):''}</option>`; }).join('')}</select></div>
     <div class="row"><div class="field"><label>عدد الحصص</label><input name="total_sessions" type="number" min="1" value="${p.total_sessions}" required></div>
@@ -1330,6 +1334,7 @@ async function openPackageModal(id, backSid){
     <div class="field"><label>تاريخ البدء</label><input name="started_at" type="date" value="${p.started_at}"></div></div>
     <div class="row"><div class="field"><label>الحالة</label><select name="active"><option value="true" ${p.active?'selected':''}>نشطة</option><option value="false" ${!p.active?'selected':''}>منتهية</option></select></div>
     <div class="field"><label>حالة الباقة</label><select name="pkg_status"><option value="1" ${(!id||p.paid)?'selected':''}>مكتملة</option><option value="0" ${(id&&!p.paid)?'selected':''}>غير مكتملة</option></select></div>
+    ${id?`<div class="field"><label>حالة الطالب</label><select name="student_status">${['active','paused','disabled'].map(x=>`<option value="${x}" ${stuStatus===x?'selected':''}>${{active:'نشط',paused:'موقوف',disabled:'معطل'}[x]}</option>`).join('')}</select></div>`:''}
     <div class="field"><label>ملاحظات</label><input name="notes" value="${esc(p.notes||'')}"></div></div>
     <div class="flex mt"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div></form>`);
   document.getElementById('pkForm').onsubmit = async e => {
@@ -1340,6 +1345,8 @@ async function openPackageModal(id, backSid){
     if(_st !== !!p.paid){ body.paid = _st; body.status_manual = true; }
     const { error } = id ? await sb.from('packages').update(body).eq('id',id) : await sb.from('packages').insert({ ...body, student_id:f.get('student_id') });
     if(error) return err(error);
+    const _ss = f.get('student_status');
+    if(id && _ss && stuStatus && _ss!==stuStatus){ const { error: es } = await sb.from('students').update({ status:_ss }).eq('id',p.student_id); if(es) return err(es); }
     closeModal(); toast('تم الحفظ'); if(backSid) openPaymentsModal(backSid, id); if(S.route==='#/packages'||!backSid) render();
   };
 }

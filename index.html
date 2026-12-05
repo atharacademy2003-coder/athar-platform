@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v74 teacher-column-in-packages -->
+<!-- build v75 statement-usage-and-row-jump -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -903,7 +903,7 @@ async function viewStudents(V){
     <div class="flex mb" style="gap:8px;align-items:center"><input id="stu-q" type="search" placeholder="ابحث باسم الطالب" autocomplete="off" style="flex:1;min-width:0;max-width:360px;padding:10px 12px;font-size:16px" oninput="stuSearch(this.value,'#stu-tbl','stu-q-n')"><span id="stu-q-n" class="muted"></span></div>
     ${data.length?`<div style="overflow:auto"><table id="stu-tbl"><tr><th>الاسم</th><th>النوع</th><th>البلد</th><th>المعلم</th><th>ولي الأمر</th><th>الموعد الأسبوعي</th><th>الحالة</th>${isAdmin?'<th></th>':''}</tr>
     ${data.map(s=>`<tr data-n="${esc(normName(s.full_name))}">
-      <td><b>${esc(s.full_name)}</b></td><td>${GENDER[s.gender]||'—'}</td><td>${esc(s.country||'—')}</td>
+      <td ${isAdmin?`data-action="student-pay" data-id="${s.id}" title="كشف الحساب" style="cursor:pointer"`:''}><b>${esc(s.full_name)}</b>${isAdmin?' <span class="muted" style="font-size:10px">↗</span>':''}</td><td>${GENDER[s.gender]||'—'}</td><td>${esc(s.country||'—')}</td>
       <td>${s.teacher?esc(nm(s.teacher)):'—'}</td>
       <td>${esc(s.parent?.full_name||'—')}</td>
       <td class="muted">${(s.weekdays||[]).map(d=>DAY_SHORT[d]).join('، ')} ${ftime(s.session_time)}</td>
@@ -1071,6 +1071,8 @@ async function openPaymentsModal(sid, pkgSel){
   const { data: pks, error } = await sb.from('packages').select('*,payments:package_payments(*)').eq('student_id',sid).order('started_at',{ascending:false});
   if(error) return err(error);
   if(!(pks||[]).length){ toast('لا توجد باقة لهذا الطالب، أضف باقة أولا', true); return; }
+  const { data: cnts } = await sb.from('package_counters').select('package_id,used_sessions').in('package_id',(pks||[]).map(x=>x.id));
+  const usedMap = {}; (cnts||[]).forEach(c=>usedMap[c.package_id]=c.used_sessions);
   const cur = (pks.find(p=>p.id===pkgSel)||pks.find(p=>p.active)||pks[0]);
   const paidSum = p => (p.payments||[]).reduce((a,x)=>a+Number(x.amount),0);
   const cc = cur.currency;
@@ -1086,8 +1088,8 @@ async function openPaymentsModal(sid, pkgSel){
     <div class="card"><div class="num">${fm(totDisc,cc)}</div><div class="lbl">خصم ومنح</div></div>
     <div class="card"><div class="num" style="color:${totRem>0?'var(--danger)':'var(--green)'}">${fm(totRem,cc)}</div><div class="lbl">المتبقي</div></div></div>
    <h4 class="mt">الباقات</h4>
-   <table><tr><th>الشهر</th><th>الحصص</th><th>السعر</th><th>مدفوع + خصم</th><th>المتبقي</th><th>الحالة</th><th></th></tr>
-   ${pks.map(p=>{ const sum=paidSum(p), rem=p.price!=null?Math.max(0,Number(p.price)-sum):null; return `<tr><td>${monthLabel((p.started_at||'').slice(0,7))}${p.active?'':' <span class="muted">(منتهية)</span>'}</td><td>${p.total_sessions}</td><td>${p.price!=null?fm(p.price,p.currency):'—'}</td><td>${fm(sum,p.currency)}</td><td style="color:${rem>0?'var(--danger)':'inherit'}">${rem!=null?fm(rem,p.currency):'—'}</td><td><span class="badge ${p.paid?'done':'absent'}">${p.paid?'مدفوعة':'غير مكتملة'}</span></td><td><button type="button" class="btn sm" data-action="pkg-edit-st" data-id="${p.id}" data-sid="${sid}">تعديل السعر</button></td></tr>`; }).join('')}</table>
+   <table><tr><th>الشهر</th><th>الحصص</th><th>المتبقي من الباقة</th><th>السعر</th><th>مدفوع + خصم</th><th>المتبقي</th><th>الحالة</th><th></th></tr>
+   ${pks.map(p=>{ const sum=paidSum(p), rem=p.price!=null?Math.max(0,Number(p.price)-sum):null; return `<tr><td>${monthLabel((p.started_at||'').slice(0,7))}${p.active?'':' <span class="muted">(منتهية)</span>'}</td><td>${(()=>{const u=usedMap[p.id]||0;const T=Number(p.total_sessions)||0;return u+' من '+T;})()}</td><td>${(()=>{const u=usedMap[p.id]||0;const T=Number(p.total_sessions)||0;const r=T-u;return `<b style="color:${r<=2?'var(--danger)':'var(--green)'}">${r}</b>`;})()}</td><td>${p.price!=null?fm(p.price,p.currency):'—'}</td><td>${fm(sum,p.currency)}</td><td style="color:${rem>0?'var(--danger)':'inherit'}">${rem!=null?fm(rem,p.currency):'—'}</td><td><span class="badge ${p.paid?'done':'absent'}">${p.paid?'مدفوعة':'غير مكتملة'}</span></td><td><button type="button" class="btn sm" data-action="pkg-edit-st" data-id="${p.id}" data-sid="${sid}">تعديل السعر</button></td></tr>`; }).join('')}</table>
    <h4 class="mt">سجل القيود</h4>
    ${all.length?`<table><tr><th>التاريخ</th><th>النوع</th><th>المبلغ</th><th>الطريقة</th><th>الباقة</th><th>ملاحظة</th><th></th></tr>
     ${all.map(x=>{ const isRev=Number(x.amount)<0, reversed=revSet.has(x.id); return `<tr style="${isRev?'color:var(--danger)':''}${reversed?';opacity:.6':''}"><td>${x.paid_on}</td><td>${PAY_KIND[x.kind||'payment']}${isRev?' (عكسي)':''}</td><td>${fm(x.amount,x.currency)}</td><td>${esc(x.method||'—')}</td><td>${monthLabel((x.pk.started_at||'').slice(0,7))}</td><td>${esc(x.note||'')}</td>
@@ -1274,6 +1276,7 @@ async function viewPackages(V){
     sb.from('package_counters').select('package_id,used_sessions') ]);
   if(error) return err(error);
   const used = {}; (debits||[]).forEach(d=>used[d.package_id]=d.used_sessions);
+  const tapPay = S.profile?.role==='admin';
   V.innerHTML = `
   <div class="panel">
     <div class="flex between mb"><h3 style="margin:0">الباقات</h3><button class="btn" data-action="pkg-add">+ باقة جديدة</button></div>
@@ -1287,7 +1290,7 @@ async function viewPackages(V){
       const due = p.price!=null ? Math.max(0,Number(p.price)-sum) : null;
       const _t = p.student?.teacher; const tch = _t ? (((_t.first_name||'')+' '+(_t.last_name||'')).trim()) : '';
       return `<tr data-n="${esc(normName(p.student?.full_name))}">
-      <td><b>${esc(p.student?.full_name)}</b></td><td class="muted" style="font-size:11px;white-space:nowrap">${esc(tch||'—')}</td><td><span class="chip monthc">${monthLabel((p.started_at||'').slice(0,7))}</span></td><td>${u} / ${p.total_sessions}</td>
+      <td ${tapPay?`data-action="student-pay" data-id="${p.student_id}" data-pkg="${p.id}" title="كشف الحساب" style="cursor:pointer"`:''}><b>${esc(p.student?.full_name)}</b>${tapPay?' <span class="muted" style="font-size:10px">↗</span>':''}</td><td class="muted" style="font-size:11px;white-space:nowrap">${esc(tch||'—')}</td><td><span class="chip monthc">${monthLabel((p.started_at||'').slice(0,7))}</span></td><td>${u} / ${p.total_sessions}</td>
       <td><b style="color:${rem<=2?'var(--danger)':'var(--green)'}">${rem}</b></td>
       <td><span class="badge ${p.mode}">${MODE[p.mode]}</span></td>
       <td>${fm(p.price,p.currency)}</td><td>${fm(sum,p.currency)}</td>

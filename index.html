@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v63 packages-name-search -->
+<!-- build v64 statement-price-edit -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -1069,8 +1069,8 @@ async function openPaymentsModal(sid, pkgSel){
     <div class="card"><div class="num">${fm(totDisc,cc)}</div><div class="lbl">خصم ومنح</div></div>
     <div class="card"><div class="num" style="color:${totRem>0?'var(--danger)':'var(--green)'}">${fm(totRem,cc)}</div><div class="lbl">المتبقي</div></div></div>
    <h4 class="mt">الباقات</h4>
-   <table><tr><th>الشهر</th><th>الحصص</th><th>السعر</th><th>مدفوع + خصم</th><th>المتبقي</th><th>الحالة</th></tr>
-   ${pks.map(p=>{ const sum=paidSum(p), rem=p.price!=null?Math.max(0,Number(p.price)-sum):null; return `<tr><td>${monthLabel((p.started_at||'').slice(0,7))}${p.active?'':' <span class="muted">(منتهية)</span>'}</td><td>${p.total_sessions}</td><td>${p.price!=null?fm(p.price,p.currency):'—'}</td><td>${fm(sum,p.currency)}</td><td style="color:${rem>0?'var(--danger)':'inherit'}">${rem!=null?fm(rem,p.currency):'—'}</td><td><span class="badge ${p.paid?'done':'absent'}">${p.paid?'مدفوعة':'غير مكتملة'}</span></td></tr>`; }).join('')}</table>
+   <table><tr><th>الشهر</th><th>الحصص</th><th>السعر</th><th>مدفوع + خصم</th><th>المتبقي</th><th>الحالة</th><th></th></tr>
+   ${pks.map(p=>{ const sum=paidSum(p), rem=p.price!=null?Math.max(0,Number(p.price)-sum):null; return `<tr><td>${monthLabel((p.started_at||'').slice(0,7))}${p.active?'':' <span class="muted">(منتهية)</span>'}</td><td>${p.total_sessions}</td><td>${p.price!=null?fm(p.price,p.currency):'—'}</td><td>${fm(sum,p.currency)}</td><td style="color:${rem>0?'var(--danger)':'inherit'}">${rem!=null?fm(rem,p.currency):'—'}</td><td><span class="badge ${p.paid?'done':'absent'}">${p.paid?'مدفوعة':'غير مكتملة'}</span></td><td><button type="button" class="btn sm" data-action="pkg-edit-st" data-id="${p.id}" data-sid="${sid}">تعديل السعر</button></td></tr>`; }).join('')}</table>
    <h4 class="mt">سجل القيود</h4>
    ${all.length?`<table><tr><th>التاريخ</th><th>النوع</th><th>المبلغ</th><th>الطريقة</th><th>الباقة</th><th>ملاحظة</th><th></th></tr>
     ${all.map(x=>{ const isRev=Number(x.amount)<0, reversed=revSet.has(x.id); return `<tr style="${isRev?'color:var(--danger)':''}${reversed?';opacity:.6':''}"><td>${x.paid_on}</td><td>${PAY_KIND[x.kind||'payment']}${isRev?' (عكسي)':''}</td><td>${fm(x.amount,x.currency)}</td><td>${esc(x.method||'—')}</td><td>${monthLabel((x.pk.started_at||'').slice(0,7))}</td><td>${esc(x.note||'')}</td>
@@ -1261,7 +1261,7 @@ async function viewPackages(V){
   </div>`;
 }
 
-async function openPackageModal(id){
+async function openPackageModal(id, backSid){
   const { data: studs } = await sb.from('students').select('id,full_name').eq('status','active').order('full_name');
   let p = { total_sessions:12, mode:'prepaid', currency:'EGP', active:true, started_at:today() };
   if(id){ const { data, error } = await sb.from('packages').select('*').eq('id',id).single(); if(error) return err(error); p = data; }
@@ -1281,7 +1281,7 @@ async function openPackageModal(id){
       currency:f.get('currency'), started_at:f.get('started_at')||today(), active:f.get('active')==='true', notes:f.get('notes')||null };
     const { error } = id ? await sb.from('packages').update(body).eq('id',id) : await sb.from('packages').insert({ ...body, student_id:f.get('student_id') });
     if(error) return err(error);
-    closeModal(); toast('تم الحفظ'); render();
+    closeModal(); toast('تم الحفظ'); if(backSid) openPaymentsModal(backSid, id); if(S.route==='#/packages'||!backSid) render();
   };
 }
 
@@ -1581,6 +1581,7 @@ document.addEventListener('click', async e=>{
       const { error } = await sb.from('package_payments').insert({ package_id:orig.package_id, amount:-Number(orig.amount), currency:orig.currency, paid_on:today(), kind:orig.kind||'payment', method:orig.method, note:'قيد عكسي — '+reason.trim(), reverses_id:orig.id });
       if(error) err(error); else { toast('تم تسجيل قيد عكسي'); openPaymentsModal(el.dataset.sid); if(S.route==='#/packages') render(); } }
     else if(a==='pkg-edit') openPackageModal(id);
+    else if(a==='pkg-edit-st') openPackageModal(id, el.dataset.sid);
     else if(a==='sess-move') openMoveModal(id);
     else if(a==='sess-tabsent') openTAbsentModal(id);
     else if(a==='share-report') markShared(id);

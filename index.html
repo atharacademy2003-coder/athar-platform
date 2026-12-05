@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v78 bigger-package-search -->
+<!-- build v79 date-sort-unpaid-first -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -592,6 +592,8 @@ function pkgSort(v){ S.pkgSort = v==='date'?'date':'normal';
     if(S.pkgSort!=='date') return ia-ib;
     const ka=a.dataset.mk||'', kb=b.dataset.mk||'';
     if(ka!==kb) return ka<kb?-1:1;
+    const pa=+a.dataset.pd||0, pb=+b.dataset.pd||0;
+    if(pa!==pb) return pa-pb;
     return ia-ib; });
   rows.forEach(r=>tbl.appendChild(r)); }
 let _stuT=null;
@@ -1293,14 +1295,14 @@ async function viewPackages(V){
     <div class="flex between mb"><h3 style="margin:0">الباقات</h3><button class="btn" data-action="pkg-add">+ باقة جديدة</button></div>
     ${(()=>{ const by={}; (pkgs||[]).forEach(p=>{ const c=p.currency; by[c]=by[c]||{price:0,paid:0,n:0,done:0}; const sm=(p.payments||[]).reduce((a,x)=>a+Number(x.amount),0); by[c].price+=Number(p.price||0); by[c].paid+=sm; by[c].n++; if(p.paid) by[c].done++; });
       return '<div class="flex mb" style="flex-wrap:wrap;gap:10px">'+Object.keys(by).map(c=>`<div class="sess" style="padding:10px 14px"><b>${CUR[c]||c}</b><div class="muted">${by[c].done} من ${by[c].n} باقات تم دفعها</div><div>المدفوع <b style="color:var(--green)">${fm(by[c].paid,c)}</b> · المتبقي <b style="color:var(--danger)">${fm(Math.max(0,by[c].price-by[c].paid),c)}</b></div></div>`).join('')+'</div>'; })()}
-    <div class="flex mb" style="gap:8px;align-items:center"><input id="pkg-q" type="search" placeholder="🔍 ابحث باسم الطالب" autocomplete="off" style="flex:1 1 auto;min-width:0;max-width:560px;padding:15px 18px;font-size:19px;font-weight:600;border-radius:12px;border:2px solid var(--green)" oninput="pkgSearch(this.value)"><span id="pkg-q-n" class="muted"></span><select id="pkg-sort" onchange="pkgSort(this.value)" style="padding:15px 14px;font-size:16px;font-weight:600;border-radius:12px;border:2px solid var(--line);cursor:pointer"><option value="normal"${(S.pkgSort||"normal")==="normal"?" selected":""}>الترتيب العادي</option><option value="date"${S.pkgSort==="date"?" selected":""}>حسب التاريخ (الأقدم فوق)</option></select></div>
+    <div class="flex mb" style="gap:8px;align-items:center"><input id="pkg-q" type="search" placeholder="🔍 ابحث باسم الطالب" autocomplete="off" style="flex:1 1 auto;min-width:0;max-width:560px;padding:15px 18px;font-size:19px;font-weight:600;border-radius:12px;border:2px solid var(--green)" oninput="pkgSearch(this.value)"><span id="pkg-q-n" class="muted"></span><select id="pkg-sort" onchange="pkgSort(this.value)" style="padding:15px 14px;font-size:16px;font-weight:600;border-radius:12px;border:2px solid var(--line);cursor:pointer"><option value="normal"${(S.pkgSort||"normal")==="normal"?" selected":""}>الترتيب العادي</option><option value="date"${S.pkgSort==="date"?" selected":""}>حسب التاريخ (الأقدم فوق · غير المدفوع الأول)</option></select></div>
     <div style="overflow:auto"><table id="pkg-tbl"><tr><th>الطالب</th><th>المعلم</th><th>الشهر</th><th>الحصص (مستخدم/إجمالي)</th><th>المتبقي</th><th>الدفع</th><th>السعر</th><th>المدفوع</th><th>المتبقي للدفع</th><th>آخر دفعة</th><th>الحالة</th><th></th></tr>
     ${(pkgs||[]).map((p,pi)=>{ const u = used[p.id]||0, rem = p.total_sessions-u;
       const sum = (p.payments||[]).reduce((a,x)=>a+Number(x.amount),0);
       const last = (p.payments||[]).map(x=>x.paid_on).sort().pop();
       const due = p.price!=null ? Math.max(0,Number(p.price)-sum) : null;
       const _t = p.student?.teacher; const tch = _t ? (((_t.first_name||'')+' '+(_t.last_name||'')).trim()) : '';
-      return `<tr data-n="${esc(normName(p.student?.full_name))}" data-i="${pi}" data-mk="${(p.started_at||'').slice(0,7)}">
+      return `<tr data-n="${esc(normName(p.student?.full_name))}" data-i="${pi}" data-mk="${(p.started_at||'').slice(0,7)}" data-pd="${p.paid?1:0}">
       <td ${tapPay?`data-action="student-pay" data-id="${p.student_id}" data-pkg="${p.id}" title="كشف الحساب" style="cursor:pointer"`:''}><b>${esc(p.student?.full_name)}</b>${tapPay?' <span class="muted" style="font-size:10px">↗</span>':''}</td><td class="muted" style="font-size:11px;white-space:nowrap">${esc(tch||'—')}</td><td><span class="chip monthc">${monthLabel((p.started_at||'').slice(0,7))}</span></td><td>${u} / ${p.total_sessions}</td>
       <td><b style="color:${rem<=2?'var(--danger)':'var(--green)'}">${rem}</b></td>
       <td><span class="badge ${p.mode}">${MODE[p.mode]}</span></td>

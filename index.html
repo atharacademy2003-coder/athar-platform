@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v68 sheet-auto-month -->
+<!-- build v69 finance-shows-paid-months -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -506,11 +506,11 @@ async function viewFinance(V, silent){
   if(!silent) V.innerHTML = '<div class="empty">جار التحميل...</div>';
   if(!window.__f1timer){ window.__f1timer = setInterval(()=>{ const v=document.getElementById('view'); if(location.hash==='#/finance' && v && !document.hidden && !document.querySelector('.modal,.modal-bg')) viewFinance(v,true); }, 60000); }
   const [{ data: pkgs, error }, { data: debits }] = await Promise.all([
-    sb.from('packages').select('*,student:students(full_name,status,pay_mode,teacher:profiles!students_teacher_id_fkey(first_name,last_name)),payments:package_payments(amount,paid_on)').or('active.eq.true,superseded_at.not.is.null'),
+    sb.from('packages').select('*,student:students(full_name,status,pay_mode,teacher:profiles!students_teacher_id_fkey(first_name,last_name)),payments:package_payments(amount,paid_on)'),
     sb.from('package_counters').select('package_id,used_sessions') ]);
   if(error) return err(error);
   const used = {}; (debits||[]).forEach(d=>used[d.package_id]=d.used_sessions);
-  const rows = (pkgs||[]).filter(p=>p.student && p.student.status!=='disabled').map(p=>{
+  const rows = (pkgs||[]).filter(p=>p.student && p.student.status!=='disabled' && (p.active || p.superseded_at || p.paid || (p.payments||[]).length)).map(p=>{
     const u = used[p.id]||0, sum = (p.payments||[]).reduce((a,x)=>a+Number(x.amount),0);
     const last = (p.payments||[]).map(x=>x.paid_on).sort().pop();
     const mk = (p.started_at || '').slice(0,7);

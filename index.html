@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v80 disable-student-from-package -->
+<!-- build v81 hide-disabled-in-packages -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -585,6 +585,7 @@ let _pkgT=null;
 function pkgSearch(v){ clearTimeout(_pkgT); _pkgT=setTimeout(()=>{ const q=normName(v); const parts=q.split(' ').filter(Boolean); let n=0,tot=0;
   document.querySelectorAll('#pkg-tbl tr[data-n]').forEach(tr=>{ tot++; const t=tr.getAttribute('data-n'); const ok=parts.every(w=>t.indexOf(w)>=0); tr.style.display=ok?'':'none'; if(ok) n++; });
   const el=document.getElementById('pkg-q-n'); if(el) el.textContent = parts.length ? (n+' من '+tot) : ''; },80); }
+function pkgShowDisabled(v){ S.pkgShowDis = !!v; render(); }
 function pkgSort(v){ S.pkgSort = v==='date'?'date':'normal';
   const tbl=document.getElementById('pkg-tbl'); if(!tbl) return;
   const rows=[...tbl.querySelectorAll('tr[data-mk]')];
@@ -1292,14 +1293,16 @@ async function viewPackages(V){
   if(error) return err(error);
   const used = {}; (debits||[]).forEach(d=>used[d.package_id]=d.used_sessions);
   const tapPay = S.profile?.role==='admin';
+  const showDis = !!S.pkgShowDis;
+  const vis = (pkgs||[]).filter(p=>showDis || p.student?.status!=='disabled');
   V.innerHTML = `
   <div class="panel">
     <div class="flex between mb"><h3 style="margin:0">الباقات</h3><button class="btn" data-action="pkg-add">+ باقة جديدة</button></div>
-    ${(()=>{ const by={}; (pkgs||[]).forEach(p=>{ const c=p.currency; by[c]=by[c]||{price:0,paid:0,n:0,done:0}; const sm=(p.payments||[]).reduce((a,x)=>a+Number(x.amount),0); by[c].price+=Number(p.price||0); by[c].paid+=sm; by[c].n++; if(p.paid) by[c].done++; });
+    ${(()=>{ const by={}; vis.forEach(p=>{ const c=p.currency; by[c]=by[c]||{price:0,paid:0,n:0,done:0}; const sm=(p.payments||[]).reduce((a,x)=>a+Number(x.amount),0); by[c].price+=Number(p.price||0); by[c].paid+=sm; by[c].n++; if(p.paid) by[c].done++; });
       return '<div class="flex mb" style="flex-wrap:wrap;gap:10px">'+Object.keys(by).map(c=>`<div class="sess" style="padding:10px 14px"><b>${CUR[c]||c}</b><div class="muted">${by[c].done} من ${by[c].n} باقات تم دفعها</div><div>المدفوع <b style="color:var(--green)">${fm(by[c].paid,c)}</b> · المتبقي <b style="color:var(--danger)">${fm(Math.max(0,by[c].price-by[c].paid),c)}</b></div></div>`).join('')+'</div>'; })()}
-    <div class="flex mb" style="gap:8px;align-items:center"><input id="pkg-q" type="search" placeholder="🔍 ابحث باسم الطالب" autocomplete="off" style="flex:1 1 auto;min-width:0;max-width:560px;padding:15px 18px;font-size:19px;font-weight:600;border-radius:12px;border:2px solid var(--green)" oninput="pkgSearch(this.value)"><span id="pkg-q-n" class="muted"></span><select id="pkg-sort" onchange="pkgSort(this.value)" style="padding:15px 14px;font-size:16px;font-weight:600;border-radius:12px;border:2px solid var(--line);cursor:pointer"><option value="normal"${(S.pkgSort||"normal")==="normal"?" selected":""}>الترتيب العادي</option><option value="date"${S.pkgSort==="date"?" selected":""}>حسب التاريخ (الأقدم فوق · غير المدفوع الأول)</option></select></div>
+    <div class="flex mb" style="gap:8px;align-items:center"><input id="pkg-q" type="search" placeholder="🔍 ابحث باسم الطالب" autocomplete="off" style="flex:1 1 auto;min-width:0;max-width:560px;padding:15px 18px;font-size:19px;font-weight:600;border-radius:12px;border:2px solid var(--green)" oninput="pkgSearch(this.value)"><span id="pkg-q-n" class="muted"></span><label class="flex" style="gap:6px;align-items:center;font-size:14px;cursor:pointer;white-space:nowrap"><input type="checkbox" id="pkg-showdis" ${showDis?'checked':''} onchange="pkgShowDisabled(this.checked)" style="width:18px;height:18px"> إظهار المعطلين</label><select id="pkg-sort" onchange="pkgSort(this.value)" style="padding:15px 14px;font-size:16px;font-weight:600;border-radius:12px;border:2px solid var(--line);cursor:pointer"><option value="normal"${(S.pkgSort||"normal")==="normal"?" selected":""}>الترتيب العادي</option><option value="date"${S.pkgSort==="date"?" selected":""}>حسب التاريخ (الأقدم فوق · غير المدفوع الأول)</option></select></div>
     <div style="overflow:auto"><table id="pkg-tbl"><tr><th>الطالب</th><th>المعلم</th><th>الشهر</th><th>الحصص (مستخدم/إجمالي)</th><th>المتبقي</th><th>الدفع</th><th>السعر</th><th>المدفوع</th><th>المتبقي للدفع</th><th>آخر دفعة</th><th>الحالة</th><th></th></tr>
-    ${(pkgs||[]).map((p,pi)=>{ const u = used[p.id]||0, rem = p.total_sessions-u;
+    ${vis.map((p,pi)=>{ const u = used[p.id]||0, rem = p.total_sessions-u;
       const sum = (p.payments||[]).reduce((a,x)=>a+Number(x.amount),0);
       const last = (p.payments||[]).map(x=>x.paid_on).sort().pop();
       const due = p.price!=null ? Math.max(0,Number(p.price)-sum) : null;

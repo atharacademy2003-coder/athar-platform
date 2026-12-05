@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v72 sessions-in-payment-and-sheet-writeback -->
+<!-- build v73 teacher-name-in-packages -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -1270,7 +1270,7 @@ async function viewDaily(V){
 async function viewPackages(V){
   V.innerHTML = '<div class="empty">جار التحميل...</div>';
   const [{ data: pkgs, error }, { data: debits }] = await Promise.all([
-    sb.from('packages').select('*,student:students(full_name),payments:package_payments(amount,paid_on)').order('created_at',{ascending:false}),
+    sb.from('packages').select('*,student:students(full_name,teacher:profiles!students_teacher_id_fkey(first_name,last_name)),payments:package_payments(amount,paid_on)').order('created_at',{ascending:false}),
     sb.from('package_counters').select('package_id,used_sessions') ]);
   if(error) return err(error);
   const used = {}; (debits||[]).forEach(d=>used[d.package_id]=d.used_sessions);
@@ -1284,8 +1284,10 @@ async function viewPackages(V){
     ${(pkgs||[]).map(p=>{ const u = used[p.id]||0, rem = p.total_sessions-u;
       const sum = (p.payments||[]).reduce((a,x)=>a+Number(x.amount),0);
       const last = (p.payments||[]).map(x=>x.paid_on).sort().pop();
-      const due = p.price!=null ? Math.max(0,Number(p.price)-sum) : null; return `<tr data-n="${esc(normName(p.student?.full_name))}">
-      <td><b>${esc(p.student?.full_name)}</b></td><td><span class="chip monthc">${monthLabel((p.started_at||'').slice(0,7))}</span></td><td>${u} / ${p.total_sessions}</td>
+      const due = p.price!=null ? Math.max(0,Number(p.price)-sum) : null;
+      const _t = p.student?.teacher; const tch = _t ? (((_t.first_name||'')+' '+(_t.last_name||'')).trim()) : '';
+      return `<tr data-n="${esc(normName((p.student?.full_name||'')+' '+tch))}">
+      <td><b>${esc(p.student?.full_name)}</b>${tch?`<div class="muted" style="font-size:11px;line-height:1.2">${esc(tch)}</div>`:''}</td><td><span class="chip monthc">${monthLabel((p.started_at||'').slice(0,7))}</span></td><td>${u} / ${p.total_sessions}</td>
       <td><b style="color:${rem<=2?'var(--danger)':'var(--green)'}">${rem}</b></td>
       <td><span class="badge ${p.mode}">${MODE[p.mode]}</span></td>
       <td>${fm(p.price,p.currency)}</td><td>${fm(sum,p.currency)}</td>
@@ -1299,11 +1301,11 @@ async function viewPackages(V){
 }
 
 async function openPackageModal(id, backSid){
-  const { data: studs } = await sb.from('students').select('id,full_name').eq('status','active').order('full_name');
+  const { data: studs } = await sb.from('students').select('id,full_name,teacher:profiles!students_teacher_id_fkey(first_name,last_name)').eq('status','active').order('full_name');
   let p = { total_sessions:12, mode:'prepaid', currency:'EGP', active:true, started_at:today() };
   if(id){ const { data, error } = await sb.from('packages').select('*').eq('id',id).single(); if(error) return err(error); p = data; }
   openModal(`<h3>${id?'تعديل باقة':'باقة جديدة'}</h3><form id="pkForm">
-    <div class="field"><label>الطالب</label><select name="student_id" ${id?'disabled':''}>${(studs||[]).map(s=>`<option value="${s.id}" ${p.student_id===s.id?'selected':''}>${esc(s.full_name)}</option>`).join('')}</select></div>
+    <div class="field"><label>الطالب</label><select name="student_id" ${id?'disabled':''}>${(studs||[]).map(s=>{ const _t=s.teacher; const tn=_t?(((_t.first_name||'')+' '+(_t.last_name||'')).trim()):''; return `<option value="${s.id}" ${p.student_id===s.id?'selected':''}>${esc(s.full_name)}${tn?' · '+esc(tn):''}</option>`; }).join('')}</select></div>
     <div class="row"><div class="field"><label>عدد الحصص</label><input name="total_sessions" type="number" min="1" value="${p.total_sessions}" required></div>
     <div class="field"><label>نظام الدفع</label><select name="mode"><option value="prepaid" ${p.mode==='prepaid'?'selected':''}>مقدم</option><option value="postpaid" ${p.mode==='postpaid'?'selected':''}>مؤخر</option></select></div></div>
     <div class="row"><div class="field"><label>سعر الباقة</label><input name="price" type="number" step="0.001" min="0" value="${p.price==null?'':toMajor(p.price,p.currency)}"></div>

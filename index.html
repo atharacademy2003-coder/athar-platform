@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v69 finance-shows-paid-months -->
+<!-- build v70 payment-mode-per-month -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -506,7 +506,7 @@ async function viewFinance(V, silent){
   if(!silent) V.innerHTML = '<div class="empty">جار التحميل...</div>';
   if(!window.__f1timer){ window.__f1timer = setInterval(()=>{ const v=document.getElementById('view'); if(location.hash==='#/finance' && v && !document.hidden && !document.querySelector('.modal,.modal-bg')) viewFinance(v,true); }, 60000); }
   const [{ data: pkgs, error }, { data: debits }] = await Promise.all([
-    sb.from('packages').select('*,student:students(full_name,status,pay_mode,teacher:profiles!students_teacher_id_fkey(first_name,last_name)),payments:package_payments(amount,paid_on)'),
+    sb.from('packages').select('*,student:students(full_name,status,pay_mode,teacher:profiles!students_teacher_id_fkey(first_name,last_name)),payments:package_payments(amount,paid_on,pay_mode)'),
     sb.from('package_counters').select('package_id,used_sessions') ]);
   if(error) return err(error);
   const used = {}; (debits||[]).forEach(d=>used[d.package_id]=d.used_sessions);
@@ -518,7 +518,7 @@ async function viewFinance(V, silent){
   const _per = {}; rows.forEach(r=>{ (_per[r.p.student_id]=_per[r.p.student_id]||[]).push(r); });
   Object.values(_per).forEach(l=>{ l.sort((x,y)=> (x.p.started_at||'')<(y.p.started_at||'')?-1:(x.p.started_at||'')>(y.p.started_at||'')?1:((x.p.created_at||'')<(y.p.created_at||'')?-1:1));
     l.forEach((r,i)=>{ r.idx=i+1; const T=r.T||1; r.sec = r.u>=T?'done':(r.u>=Math.max(1,T-2)?'near':'start'); }); });
-  const _pm = r => r.p.student.pay_mode || r.p.mode;
+  const _pm = r => payModeOf(r.p);
   const udList = rows.filter(r=>r.sec==='done' && !r.p.paid);
   const advList = rows.filter(r=>r.sec==='start' && !r.p.paid && (r.idx===1 || _pm(r)==='prepaid'));
   const _chip = (r,cls)=>`<span class="payb ${cls}" style="margin-left:6px;margin-bottom:4px;font-size:11px">${cls==='unpaid'?'✗':'•'} ${chipLabel(r.p)}</span>`;
@@ -537,7 +537,7 @@ async function viewFinance(V, silent){
   const payBtn = r => `<button class="btn sm gold" data-action="fin-pay" data-id="${r.p.id}" data-sid="${r.p.student_id}">دفع</button><button class="btn sm ghost" data-action="student-pay" data-id="${r.p.student_id}" data-pkg="${r.p.id}">كشف الحساب</button>`;
   const btns = r => { let b = payBtn(r);
     if(r.lv==='red' && !r.p.paid){
-      if(r.p.mode==='prepaid') b += `<button class="btn sm" data-action="fin-to-postpaid" data-id="${r.p.id}" data-sid="${r.p.student_id}">يدفع مؤخر</button>`;
+      if(_pm(r)==='prepaid') b += `<button class="btn sm" data-action="fin-to-postpaid" data-id="${r.p.id}" data-sid="${r.p.student_id}">يدفع مؤخر</button>`;
       else b += `<button class="btn sm" data-action="fin-to-prepaid" data-id="${r.p.id}" data-sid="${r.p.student_id}">يدفع مقدم</button>`; }
     return b; };
   const byMonth = (list, btnFn) => {
@@ -545,7 +545,7 @@ async function viewFinance(V, silent){
     return Object.keys(g).sort().reverse().map(k=>`<div class="fmonth">${monthLabel(k)}</div>`+g[k].map(r=>card(r,btnFn(r))).join('')).join(''); };
   const byNewest = (a,b)=> (b.mk||'').localeCompare(a.mk||'') || b.u/Math.max(1,b.T)-a.u/Math.max(1,a.T);
   const col = (mode, title, alertTitle, alertNote) => {
-    const all = rows.filter(r=>r.p.mode===mode), unpaid = all.filter(r=>!r.p.paid), paid = all.filter(r=>r.p.paid);
+    const all = rows.filter(r=>_pm(r)===mode), unpaid = all.filter(r=>!r.p.paid), paid = all.filter(r=>r.p.paid);
     const alert = unpaid.filter(r=>r.lv==='red').sort(byNewest), pending = unpaid.filter(r=>r.lv!=='red').sort(byNewest), paidS = paid.sort(byNewest);
     return `<div class="panel"><h3 style="margin:0 0 4px;font-size:15px">${title}</h3>
       <div class="fh red">${alertTitle} (${alert.length})</div>${alert.length?byMonth(alert,btns):'<div class="muted">'+alertNote+'</div>'}
@@ -580,6 +580,7 @@ async function openFinPayModal(pkgId){
 
 /* ================= PACKAGES ================= */
 function normName(x){ return String(x||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/[ىئ]/g,'ي').replace(/ؤ/g,'و').replace(/\s+/g,' ').trim().toLowerCase(); }
+function payModeOf(p){ const ps=((p&&p.payments)||[]).filter(x=>x.pay_mode).sort((a,b)=>String(a.paid_on||'').localeCompare(String(b.paid_on||''))); return ps.length?ps[ps.length-1].pay_mode:((p&&p.student&&p.student.pay_mode)||(p&&p.mode)||''); }
 let _pkgT=null;
 function pkgSearch(v){ clearTimeout(_pkgT); _pkgT=setTimeout(()=>{ const q=normName(v); const parts=q.split(' ').filter(Boolean); let n=0,tot=0;
   document.querySelectorAll('#pkg-tbl tr[data-n]').forEach(tr=>{ tot++; const t=tr.getAttribute('data-n'); const ok=parts.every(w=>t.indexOf(w)>=0); tr.style.display=ok?'':'none'; if(ok) n++; });
@@ -595,7 +596,7 @@ async function viewFinance2(V, silent){
   if(!window.__f2timer){ window.__f2timer = setInterval(()=>{ const v=document.getElementById('view'); if(location.hash==='#/finance2' && v && !document.hidden && !document.querySelector('.modal,.modal-bg')) viewFinance2(v,true); }, 60000);
     document.addEventListener('visibilitychange',()=>{ const v=document.getElementById('view'); if(!document.hidden && location.hash==='#/finance2' && v) viewFinance2(v,true); }); }
   const [{ data: pkgs, error }, { data: debits }] = await Promise.all([
-    sb.from('packages').select('*,student:students(full_name,status,pay_mode,teacher:profiles!students_teacher_id_fkey(first_name,last_name))').order('started_at',{ascending:true}),
+    sb.from('packages').select('*,student:students(full_name,status,pay_mode,teacher:profiles!students_teacher_id_fkey(first_name,last_name)),payments:package_payments(amount,paid_on,pay_mode)').order('started_at',{ascending:true}),
     sb.from('package_counters').select('package_id,used_sessions') ]);
   if(error) return err(error);
   const used = {}; (debits||[]).forEach(d=>used[d.package_id]=d.used_sessions);
@@ -617,7 +618,7 @@ async function viewFinance2(V, silent){
   const SECS = [['start','● بدأ'],['near','● على وشك الانتهاء'],['done','● انتهى']];
   const bar = (u,T)=>`<div class="pbar">${Array.from({length:T},(_,i)=>`<i class="${i<u?'on':''}"></i>`).join('')}</div>`;
   const card = c=>{ const p=c.p, paid=p.paid;
-    const mode = p.student.pay_mode || (c.sec==='start'?'prepaid':'postpaid');
+    const mode = payModeOf(p) || (c.sec==='start'?'prepaid':'postpaid');
     const lbl = !paid ? '' : (c.sec==='start'
       ? ` <span class="modelbl" role="button" tabindex="0" aria-label="تبديل مقدم مؤخر" data-action="f2-mode" data-sid="${p.student_id}" data-v="${mode}" title="اضغط للتبديل بين مقدم ومؤخر" style="cursor:pointer">(بيدفع ${mode==='postpaid'?'مؤخر':'مقدم'})</span>`
       : ' <span class="modelbl">(بيدفع مؤخر)</span>');
@@ -628,7 +629,7 @@ async function viewFinance2(V, silent){
       <div class="muted" style="font-size:11px">${c.u} / ${c.T} حصة${p.superseded_at?' · سجل منتهي':''}</div>
     </div>`; };
   const ud = cards.filter(c=>c.sec==='done' && !c.p.paid);
-  const adv = cards.filter(c=>c.sec==='start' && !c.p.paid && (c.idx===1 || (c.p.student.pay_mode||'')==='prepaid'));
+  const adv = cards.filter(c=>c.sec==='start' && !c.p.paid && (c.idx===1 || payModeOf(c.p)==='prepaid'));
   const chip = (c,cls)=>`<span class="payb ${cls}" style="margin-left:6px;margin-bottom:4px">${cls==='unpaid'?'✗':'•'} ${chipLabel(c.p)}</span>`;
   let html = `<div class="panel">
     <div class="flex between mb"><h3 style="margin:0">مالية الطلاب ٢</h3></div>
@@ -702,7 +703,7 @@ async function viewAcademyData(V, keep){
 
 async function viewSheet(V){
   V.innerHTML = '<div class="empty">جار التحميل...</div>';
-  const { data: pkgs, error } = await sb.from('packages').select('*,student:students(full_name,status,pay_mode,created_at,teacher:profiles!students_teacher_id_fkey(first_name,last_name)),payments:package_payments(amount,paid_on)').order('started_at',{ascending:true});
+  const { data: pkgs, error } = await sb.from('packages').select('*,student:students(full_name,status,pay_mode,created_at,teacher:profiles!students_teacher_id_fkey(first_name,last_name)),payments:package_payments(amount,paid_on,pay_mode)').order('started_at',{ascending:true});
   if(error) return err(error);
   const { data: _dbt } = await sb.from('package_counters').select('package_id,used_sessions'); const usedS = {}; (_dbt||[]).forEach(d=>usedS[d.package_id]=d.used_sessions);
   const rows=(pkgs||[]).filter(p=>p.student && p.student.status!=='disabled');
@@ -723,6 +724,7 @@ async function viewSheet(V){
     if((r.started_at||'').slice(0,7)>st.lastMk) st.lastMk=(r.started_at||'').slice(0,7);
     if(!r.paid && (usedS[r.id]||0)>=(r.total_sessions||1)) mm.fin=true;
     mm.any=true; mm.cur=r.currency; mm.paidAmt=(mm.paidAmt||0)+paidOf(r);
+    (r.payments||[]).forEach(x=>{ const a=Number(x.amount)||0; const md=x.pay_mode||r.student.pay_mode||r.mode; if(md==='postpaid') mm.post=(mm.post||0)+a; else mm.pre=(mm.pre||0)+a; });
     if(r.price!=null){ mm.amt+=Number(r.price); mm.has=true; }
     if(!r.paid) mm.allPaid=false;
   });
@@ -742,12 +744,12 @@ async function viewSheet(V){
   const tnm=t=>t?two(((t.first_name||'')+' '+(t.last_name||'')).trim()):'';
   const stuRow=st=>`<tr data-n="${esc(normName(st.name))}"><td class="xname">${esc(two(st.name))}${tnm(st.teacher)?' · '+esc(tnm(st.teacher)):''}${st.lastMk?' · '+monthLabel(st.lastMk).split(' ')[0]:''}</td>${MN.map((_,i)=>{ const mm=st.months[i+1];
       if(!mm||!mm.any) return '<td></td><td></td>';
-      const paid = mm.allPaid, pamt = mm.paidAmt||0;
+      const paid = mm.allPaid;
       const CURW={OMR:'ريال',AED:'درهم',USD:'$',EGP:'ج.م'};
-      const pcls = paid?'xpaid':(pamt>0?'xpart':(mm.fin?'xfin':'xwait'));
-      const pttl = paid?'مدفوع':(pamt>0?('دفع جزئي: '+nf(pamt,mm.cur)+' من '+nf(mm.amt,mm.cur)):(mm.fin?'انتهت الباقة ولم تُدفع':'لم يُدفع بعد'));
-      const mk = `<td class="xmk ${pcls}" title="${pttl}">${pamt>0?nf(pamt,mm.cur)+' '+(CURW[mm.cur]||mm.cur):''}</td>`;
-      return st.mode==='postpaid' ? '<td></td>'+mk : mk+'<td></td>'; }).join('')}</tr>`;
+      const cell=(amt)=>{ const a=Number(amt)||0; const cls = a>0 ? (paid?'xpaid':'xpart') : (mm.fin?'xfin':'xwait');
+        const ttl = a>0 ? (paid?'مدفوع':'دفع جزئي: '+nf(a,mm.cur)+' من '+nf(mm.amt,mm.cur)) : (mm.fin?'انتهت الباقة ولم تُدفع':'لم يُدفع بعد');
+        return `<td class="xmk ${cls}" title="${ttl}">${a>0?nf(a,mm.cur)+' '+(CURW[mm.cur]||mm.cur):''}</td>`; };
+      return cell(mm.pre)+cell(mm.post); }).join('')}</tr>`;
   const sec=(mode,title)=>{ const list=stus.filter(s=>s.mode===mode);
     return `<tr class="xsec"><td class="xname">${title}</td><td colspan="24">${list.length} طالب</td></tr>` +
       (list.map(stuRow).join('')||`<tr><td class="xname muted" colspan="25">لا يوجد</td></tr>`); };

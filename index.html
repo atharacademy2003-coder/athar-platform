@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v81 hide-disabled-in-packages -->
+<!-- build v82 finance-silent-90s-refresh -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -504,7 +504,7 @@ function chipLabel(p){ const nm0 = String(p.student.full_name||'').replace(/^\s*
 function monthLabel(mk){ if(!mk) return '—'; const p=mk.split('-'); return FMONTHS[+p[1]-1]+' '+p[0]; }
 async function viewFinance(V, silent){
   if(!silent) V.innerHTML = '<div class="empty">جار التحميل...</div>';
-  if(!window.__f1timer){ window.__f1timer = setInterval(()=>{ const v=document.getElementById('view'); if(location.hash==='#/finance' && v && !document.hidden && !document.querySelector('.modal,.modal-bg')) viewFinance(v,true); }, 60000); }
+  if(!window.__f1timer){ window.__f1timer = setInterval(()=>{ const v=document.getElementById('view'); if(location.hash==='#/finance' && v && !document.hidden && !document.querySelector('.modal,.modal-bg')) viewFinance(v,true); }, 90000); }
   const [{ data: pkgs, error }, { data: debits }] = await Promise.all([
     sb.from('packages').select('*,student:students(full_name,status,pay_mode,teacher:profiles!students_teacher_id_fkey(first_name,last_name)),payments:package_payments(amount,paid_on,pay_mode)'),
     sb.from('package_counters').select('package_id,used_sessions') ]);
@@ -551,10 +551,10 @@ async function viewFinance(V, silent){
       <div class="fh red">${alertTitle} (${alert.length})</div>${alert.length?byMonth(alert,btns):'<div class="muted">'+alertNote+'</div>'}
       <div class="fh">لم يدفعوا (${pending.length})</div>${pending.length?byMonth(pending,btns):'<div class="muted">—</div>'}
       <div class="fh" style="color:var(--green)">دفعوا (${paidS.length})</div>${paidS.length?byMonth(paidS,()=> ''):'<div class="muted">—</div>'}</div>`; };
-  V.innerHTML = `<div class="fin1" style="font-size:12px"><div class="panel"><h3 style="margin:0 0 8px;font-size:15px">مالية الطلاب</h3>
+  patchView(V, `<div class="fin1" style="font-size:12px"><div class="panel"><h3 style="margin:0 0 8px;font-size:15px">مالية الطلاب</h3>
   <div class="flex mb" style="gap:8px;align-items:center"><input id="fin1-q" type="search" placeholder="ابحث باسم الطالب" autocomplete="off" value="${esc(S.f1q||'')}" style="flex:1;min-width:0;max-width:360px;padding:10px 12px;font-size:16px" oninput="stuSearch(this.value,'#fin1-cards','fin1-q-n','f1q')"><span id="fin1-q-n" class="muted"></span></div>${topBoxes}</div>
   <div class="muted mb" style="font-size:11px">العداد بيحسب حصص الباقة النشطة: أخضر لحد ٧٥٪ من الباقة، أصفر بعدها، وأحمر عند اكتمال الباقة. «شهر كامل» = اكتمال حصص الباقة. كل بطاقة عليها اسم شهر الباقة (شهر بدايتها). أول ما الباقة تكتمل بتتقفل كسجل مالي بحالتها (دفعت/لم تُدفع) وبتبدأ الدورة الجديدة تلقائيا بعدّاد جديد وبطاقة جديدة باسم الشهر الجديد.</div>
-  <div class="fin2" id="fin1-cards">${col('prepaid','بيدفعوا مقدم','خلّصوا الباقة بدون ما يدفعوا','لا أحد')}${col('postpaid','بيدفعوا مؤخر','لازم أطالبه بالدفع','لا أحد')}</div></div>`;
+  <div class="fin2" id="fin1-cards">${col('prepaid','بيدفعوا مقدم','خلّصوا الباقة بدون ما يدفعوا','لا أحد')}${col('postpaid','بيدفعوا مؤخر','لازم أطالبه بالدفع','لا أحد')}</div></div>`);
   if(S.f1q) stuSearch(S.f1q,'#fin1-cards','fin1-q-n','f1q');
 }
 async function openFinPayModal(pkgId){
@@ -585,6 +585,31 @@ let _pkgT=null;
 function pkgSearch(v){ clearTimeout(_pkgT); _pkgT=setTimeout(()=>{ const q=normName(v); const parts=q.split(' ').filter(Boolean); let n=0,tot=0;
   document.querySelectorAll('#pkg-tbl tr[data-n]').forEach(tr=>{ tot++; const t=tr.getAttribute('data-n'); const ok=parts.every(w=>t.indexOf(w)>=0); tr.style.display=ok?'':'none'; if(ok) n++; });
   const el=document.getElementById('pkg-q-n'); if(el) el.textContent = parts.length ? (n+' من '+tot) : ''; },80); }
+function patchView(el, html){
+  const tpl=document.createElement('div'); tpl.innerHTML=html; let bad=false;
+  const walk=(a,b)=>{
+    if(bad) return;
+    if(a.nodeType!==b.nodeType){ bad=true; return; }
+    if(a.nodeType===3){ if(a.nodeValue!==b.nodeValue) a.nodeValue=b.nodeValue; return; }
+    if(a.nodeType!==1) return;
+    if(a.tagName!==b.tagName){ bad=true; return; }
+    const am={}, bm={};
+    for(const at of a.attributes) am[at.name]=at.value;
+    for(const at of b.attributes) bm[at.name]=at.value;
+    const keys=new Set([...Object.keys(am),...Object.keys(bm)]);
+    for(const k of keys){
+      if(am[k]===bm[k]) continue;
+      if(k==='style'){ const d=a.style.display; a.style.cssText=bm[k]||''; a.style.display=d; continue; }
+      if(bm[k]===undefined) a.removeAttribute(k); else a.setAttribute(k,bm[k]);
+    }
+    const ac=a.childNodes, bc=b.childNodes;
+    if(ac.length!==bc.length){ bad=true; return; }
+    for(let i=0;i<ac.length;i++) walk(ac[i],bc[i]);
+  };
+  walk(el,tpl);
+  if(bad){ el.innerHTML=html; return false; }
+  return true;
+}
 function pkgShowDisabled(v){ S.pkgShowDis = !!v; render(); }
 function pkgSort(v){ S.pkgSort = v==='date'?'date':'normal';
   const tbl=document.getElementById('pkg-tbl'); if(!tbl) return;
@@ -607,7 +632,7 @@ function stuSearch(v, sel, cnt, key){ if(key!=null) S[key]=v||''; clearTimeout(_
 /* ================= STUDENTS SHEET (admin accounting) ================= */
 async function viewFinance2(V, silent){
   if(!silent) V.innerHTML = '<div class="empty">جار التحميل...</div>';
-  if(!window.__f2timer){ window.__f2timer = setInterval(()=>{ const v=document.getElementById('view'); if(location.hash==='#/finance2' && v && !document.hidden && !document.querySelector('.modal,.modal-bg')) viewFinance2(v,true); }, 60000);
+  if(!window.__f2timer){ window.__f2timer = setInterval(()=>{ const v=document.getElementById('view'); if(location.hash==='#/finance2' && v && !document.hidden && !document.querySelector('.modal,.modal-bg')) viewFinance2(v,true); }, 90000);
     document.addEventListener('visibilitychange',()=>{ const v=document.getElementById('view'); if(!document.hidden && location.hash==='#/finance2' && v) viewFinance2(v,true); }); }
   const [{ data: pkgs, error }, { data: debits }] = await Promise.all([
     sb.from('packages').select('*,student:students(full_name,status,pay_mode,teacher:profiles!students_teacher_id_fkey(first_name,last_name)),payments:package_payments(amount,paid_on,pay_mode)').order('started_at',{ascending:true}),
@@ -664,7 +689,7 @@ async function viewFinance2(V, silent){
     html += '</div>';
   }
   html += '</div></div>';
-  V.innerHTML = html;
+  patchView(V, html);
   if(S.f2q) stuSearch(S.f2q,'#fin2-cards','fin2-q-n','f2q');
 }
 

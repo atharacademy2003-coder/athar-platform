@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v73 teacher-name-in-packages -->
+<!-- build v74 teacher-column-in-packages -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -1280,14 +1280,14 @@ async function viewPackages(V){
     ${(()=>{ const by={}; (pkgs||[]).forEach(p=>{ const c=p.currency; by[c]=by[c]||{price:0,paid:0,n:0,done:0}; const sm=(p.payments||[]).reduce((a,x)=>a+Number(x.amount),0); by[c].price+=Number(p.price||0); by[c].paid+=sm; by[c].n++; if(p.paid) by[c].done++; });
       return '<div class="flex mb" style="flex-wrap:wrap;gap:10px">'+Object.keys(by).map(c=>`<div class="sess" style="padding:10px 14px"><b>${CUR[c]||c}</b><div class="muted">${by[c].done} من ${by[c].n} باقات تم دفعها</div><div>المدفوع <b style="color:var(--green)">${fm(by[c].paid,c)}</b> · المتبقي <b style="color:var(--danger)">${fm(Math.max(0,by[c].price-by[c].paid),c)}</b></div></div>`).join('')+'</div>'; })()}
     <div class="flex mb" style="gap:8px;align-items:center"><input id="pkg-q" type="search" placeholder="🔍 ابحث باسم الطالب" autocomplete="off" style="flex:1;min-width:0;max-width:360px;padding:10px 12px;font-size:16px" oninput="pkgSearch(this.value)"><span id="pkg-q-n" class="muted"></span></div>
-    <div style="overflow:auto"><table id="pkg-tbl"><tr><th>الطالب</th><th>الشهر</th><th>الحصص (مستخدم/إجمالي)</th><th>المتبقي</th><th>الدفع</th><th>السعر</th><th>المدفوع</th><th>المتبقي للدفع</th><th>آخر دفعة</th><th>الحالة</th><th></th></tr>
+    <div style="overflow:auto"><table id="pkg-tbl"><tr><th>الطالب</th><th>المعلم</th><th>الشهر</th><th>الحصص (مستخدم/إجمالي)</th><th>المتبقي</th><th>الدفع</th><th>السعر</th><th>المدفوع</th><th>المتبقي للدفع</th><th>آخر دفعة</th><th>الحالة</th><th></th></tr>
     ${(pkgs||[]).map(p=>{ const u = used[p.id]||0, rem = p.total_sessions-u;
       const sum = (p.payments||[]).reduce((a,x)=>a+Number(x.amount),0);
       const last = (p.payments||[]).map(x=>x.paid_on).sort().pop();
       const due = p.price!=null ? Math.max(0,Number(p.price)-sum) : null;
       const _t = p.student?.teacher; const tch = _t ? (((_t.first_name||'')+' '+(_t.last_name||'')).trim()) : '';
-      return `<tr data-n="${esc(normName((p.student?.full_name||'')+' '+tch))}">
-      <td><b>${esc(p.student?.full_name)}</b>${tch?`<div class="muted" style="font-size:11px;line-height:1.2">${esc(tch)}</div>`:''}</td><td><span class="chip monthc">${monthLabel((p.started_at||'').slice(0,7))}</span></td><td>${u} / ${p.total_sessions}</td>
+      return `<tr data-n="${esc(normName(p.student?.full_name))}">
+      <td><b>${esc(p.student?.full_name)}</b></td><td class="muted" style="font-size:11px;white-space:nowrap">${esc(tch||'—')}</td><td><span class="chip monthc">${monthLabel((p.started_at||'').slice(0,7))}</span></td><td>${u} / ${p.total_sessions}</td>
       <td><b style="color:${rem<=2?'var(--danger)':'var(--green)'}">${rem}</b></td>
       <td><span class="badge ${p.mode}">${MODE[p.mode]}</span></td>
       <td>${fm(p.price,p.currency)}</td><td>${fm(sum,p.currency)}</td>

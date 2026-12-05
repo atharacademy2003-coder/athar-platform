@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<!-- build v84 finance-silent-90s-refresh-fix -->
+<!-- build v85 finance-silent-90s-refresh-fix -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة أثر</title>
@@ -949,9 +949,49 @@ async function viewStudents(V){
       <td><span class="badge ${s.status}">${{active:'نشط',paused:'موقوف',disabled:'معطل'}[s.status]}</span></td>
       ${isAdmin?`<td class="flex"><button class="btn sm ghost" data-action="student-edit" data-id="${s.id}">تعديل</button>
         <button class="btn sm ghost" data-action="student-reports" data-id="${s.id}">التقارير</button>
-        <button class="btn sm ghost" data-action="student-pay" data-id="${s.id}">كشف الحساب</button></td>`:''}
+        <button class="btn sm ghost" data-action="student-pay" data-id="${s.id}">كشف الحساب</button>
+        <button class="btn sm ghost" data-action="student-transfer" data-id="${s.id}">نقل لمعلم</button></td>`:''}
     </tr>`).join('')}</table></div>`:'<div class="empty">لا يوجد طلاب بعد</div>'}
   </div>`;
+}
+
+async function openTransferModal(id){
+  const { data: s, error } = await sb.from('students').select('full_name,teacher_id,teacher:profiles!students_teacher_id_fkey(first_name,last_name)').eq('id',id).single();
+  if(error) return err(error);
+  const [{ data: teachers }, { data: pks }, { data: cnt }, { count: future }] = await Promise.all([
+    sb.from('profiles').select('id,first_name,last_name').eq('role','teacher').eq('status','active').order('first_name'),
+    sb.from('packages').select('id,total_sessions,active,superseded_at,payments:package_payments(amount)').eq('student_id',id),
+    sb.from('package_counters').select('package_id,used_sessions'),
+    sb.from('sessions').select('id',{count:'exact',head:true}).eq('student_id',id).eq('status','scheduled').gte('session_date',today())
+  ]);
+  const used = {}; (cnt||[]).forEach(c=>used[c.package_id]=c.used_sessions);
+  const open = (pks||[]).filter(p=>p.active && !p.superseded_at);
+  const rem = open.reduce((a,p)=>a+Math.max(0,(p.total_sessions||0)-(used[p.id]||0)),0);
+  const paid = (pks||[]).reduce((a,p)=>a+(p.payments||[]).reduce((x,y)=>x+Number(y.amount||0),0),0)/100;
+  const oldName = s.teacher ? nm(s.teacher) : 'بدون معلم';
+  openModal(`
+  <h3>نقل الطالب لمعلم آخر</h3>
+  <div class="muted mb">الطالب: <b>${esc(s.full_name)}</b> · المعلم الحالي: <b>${esc(oldName)}</b></div>
+  <div class="field"><label>المعلم الجديد *</label><select id="trTeacher"><option value="">— اختر —</option>${(teachers||[]).filter(t=>t.id!==s.teacher_id).map(t=>`<option value="${t.id}">${esc(nm(t))}</option>`).join('')}</select></div>
+  <div class="panel" style="background:#f7faf7;margin:10px 0">
+    <div class="mb"><b>اللي هيحصل لما تأكّد:</b></div>
+    <div>• الباقات المفتوحة: <b>${open.length}</b> باقة · متبقي <b>${rem}</b> حصة</div>
+    <div>• المدفوع للطالب: <b>${paid.toFixed(0)}</b> ج.م — مايتغيرش</div>
+    <div>• حصص مجدولة جاية: <b>${future||0}</b> حصة هتتنقل للمعلم الجديد</div>
+    <div>• الحصص اللي فاتت: بتفضل على المعلم القديم</div>
+    <div>• الباقة المفتوحة: بتكمل مع الطالب بمدفوعاتها وحصصها المتبقية</div>
+  </div>
+  <div class="flex"><button class="btn" id="trGo" type="button">تأكيد النقل</button><button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div>
+  `);
+  document.getElementById('trGo').onclick = async ()=>{
+    const tid = document.getElementById('trTeacher').value;
+    if(!tid) return toast('اختر المعلم الجديد', true);
+    const btn = document.getElementById('trGo');
+    btn.disabled = true; btn.textContent = 'جاري النقل...';
+    const { data, error } = await sb.rpc('admin_transfer_student',{p_student:id, p_teacher:tid});
+    if(error){ btn.disabled=false; btn.textContent='تأكيد النقل'; return err(error); }
+    closeModal(); toast('تم نقل ' + s.full_name + ' إلى ' + (data?.new_teacher||'')); render();
+  };
 }
 
 async function openStudentModal(id){
@@ -1623,6 +1663,7 @@ document.addEventListener('click', async e=>{
     else if(a==='acad-request'){ const {error}=await sb.from('sheet_sync_requests').insert({}); if(error) return err(error); toast('تم طلب التحديث'); viewAcademyData(document.getElementById('view'),true); }
     else if(a==='student-add') openStudentModal();
     else if(a==='student-edit') openStudentModal(id);
+    else if(a==='student-transfer') openTransferModal(id);
     else if(a==='teacher-add') openTeacherModal();
     else if(a==='teacher-edit') openTeacherModal(id);
     else if(a==='teacher-arch'){ if(!confirm('نقل المعلم للأرشيف (المحذوفون)؟ دخوله هيتقفل وبياناته هتفضل محفوظة.')) return; if(!confirm('تأكيد تاني: متأكد إنك عايز تحذف المعلم ده (هيروح للأرشيف ويقدر ترجعه)؟')) return;

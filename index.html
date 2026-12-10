@@ -343,6 +343,8 @@ async function openTeacherModal(id){
     openModal(`<h3>تعديل معلم</h3><form id="teForm">
       <div class="row"><div class="field"><label>الاسم الأول</label><input name="first_name" required value="${esc(t.first_name)}"></div>
       <div class="field"><label>اسم العائلة</label><input name="last_name" value="${esc(t.last_name||'')}"></div></div>
+      <div class="field"><label>البريد الإلكتروني (للدخول)</label><input name="email" type="email" dir="ltr" required value="${esc(t.email||'')}">
+        <div class="muted" style="margin-top:4px">لو غيّرت الإيميل: المعلم هيدخل بالإيميل الجديد بس، والإيميل القديم مش هينفع بعد كده. كلمة المرور تفضل زي ما هي.</div></div>
       <div class="row"><div class="field"><label>نطاق التدريس</label><select name="teaching_scope">${['boys','girls','both'].map(x=>`<option value="${x}" ${tr?.teaching_scope===x?'selected':''}>${{boys:'بنين',girls:'بنات',both:'الكل'}[x]}</option>`).join('')}</select></div>
       <div class="field"><label>أجر الساعة (جنيه مصري)</label><input name="hourly_rate" type="number" step="0.5" min="0" value="${tr?.hourly_rate==null?'':toMajor(tr?.hourly_rate,tr?.currency||'EGP')}"></div></div>
       <div class="row"><div class="field"><label>رابط Zoom الخاص بالمعلم</label><input name="zoom_link" dir="ltr" value="${esc(tr?.zoom_link||'')}"></div>
@@ -354,6 +356,14 @@ async function openTeacherModal(id){
       <div class="flex mt"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div></form>`);
     document.getElementById('teForm').onsubmit = async e => {
       e.preventDefault(); const f = new FormData(e.target);
+      const newEmail = (f.get('email')||'').trim().toLowerCase();
+      const oldEmail = (t.email||'').trim().toLowerCase();
+      if(!newEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(newEmail)) return toast('صيغة الإيميل غير صحيحة', true);
+      if(newEmail !== oldEmail){
+        if(!confirm('هيتم تغيير إيميل الدخول لـ ' + newEmail + '\nالإيميل القديم (' + (oldEmail||'—') + ') مش هينفع بعد كده، وكلمة المرور تفضل زي ما هي.\n\nتحب تكمل؟')) return;
+        const { error:e0 } = await sb.rpc('admin_change_email', { p_user:id, p_email:newEmail });
+        if(e0) return err(e0);
+      }
       const { error:e1 } = await sb.from('profiles').update({first_name:f.get('first_name'),last_name:f.get('last_name'),status:f.get('status')}).eq('id',id);
       if(e1) return err(e1);
       const { error:e2 } = await sb.from('teachers').update({teaching_scope:f.get('teaching_scope'),hourly_rate:f.get('hourly_rate')?toMinor(f.get('hourly_rate'),'EGP'):null,zoom_link:f.get('zoom_link')||null,meet_link:f.get('meet_link')||null}).eq('id',id);

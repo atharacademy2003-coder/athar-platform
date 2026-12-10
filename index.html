@@ -882,7 +882,7 @@ async function openTeacherScheduleModal(id){
     </div></div>
     <div class="row">
       <div class="field"><label>وقت الحصة *</label><input name="session_time" type="time" required value="${ftime(s.session_time)}"></div>
-      <div class="field"><label>المدة (دقيقة)</label><input name="duration_min" type="number" min="15" max="240" step="15" value="${s.duration_min||60}"></div>
+      <div class="field"><label>المدة (دقيقة) *</label><input name="duration_min" type="number" min="15" max="240" step="15" placeholder="مثال 30" required value="${s.duration_min||''}"></div>
     </div>
     <div class="flex mt"><button class="btn" type="submit">حفظ المواعيد</button><button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div>
   </form>`);
@@ -892,7 +892,8 @@ async function openTeacherScheduleModal(id){
     const wd = f.getAll('wd').map(Number);
     if(!wd.length) return toast('اختار يوم واحد على الأقل', true);
     const st = f.get('session_time'); if(!st) return toast('حدد وقت الحصة', true);
-    const dur = +f.get('duration_min')||60;
+    const dur = +f.get('duration_min');
+    if(!dur) return toast('اكتب مدة الحصة بالدقايق قبل الحفظ', true);
     const dts = {}; wd.forEach(i=>{ const v=f.get('dt_'+i); if(v) dts[i]=v; });
     const clash = [];
     wd.forEach(d=>{
@@ -961,7 +962,7 @@ async function openStudentModal(id){
   const [{ data: teachers }, { data: parents }] = await Promise.all([
     sb.from('profiles').select('id,first_name,last_name').eq('role','teacher').eq('status','active'),
     sb.from('parents').select('id,full_name').eq('status','active').order('full_name') ]);
-  let s = { weekdays:[], duration_min:60, status:'active', gender:'male', meeting_platform:'zoom' };
+  let s = { weekdays:[], duration_min:null, status:'active', gender:'male', meeting_platform:'zoom' };
   let pk = { total_sessions:12, mode:'prepaid', currency:'EGP' };
   let hasPk = false;
   if(id){
@@ -1001,7 +1002,7 @@ async function openStudentModal(id){
     </div></div>
     <div class="row">
       <div class="field"><label>وقت الحصة</label><input name="session_time" type="time" value="${ftime(s.session_time)}"></div>
-      <div class="field"><label>المدة (دقيقة)</label><input name="duration_min" type="number" min="15" step="15" value="${s.duration_min||60}"></div>
+      <div class="field"><label>المدة (دقيقة) *</label><input name="duration_min" type="number" min="15" step="15" placeholder="مثال 30" required value="${s.duration_min||''}"></div>
       <div class="field"><label>تاريخ البدء</label><input name="start_date" type="date" value="${s.start_date||today()}"></div>
     </div>
     <div class="row">
@@ -1048,10 +1049,12 @@ async function openStudentModal(id){
         if(ep) throw ep; parent_id = np.id;
       }
       const wd = f.getAll('wd').map(Number);
+      const _dur = +f.get('duration_min');
+      if(!_dur) throw new Error('اكتب مدة الحصة بالدقايق قبل الحفظ');
       const p = {
         full_name:f.get('full_name').trim(), gender:f.get('gender'), country:f.get('country')||null,
         whatsapp:f.get('whatsapp')||null, parent_id, teacher_id:f.get('teacher_id')||null,
-        weekdays:wd, day_times:Object.fromEntries(wd.filter(i=>f.get('dt_'+i)).map(i=>[i,f.get('dt_'+i)])), session_time:f.get('session_time')||null, duration_min:+f.get('duration_min')||60,
+        weekdays:wd, day_times:Object.fromEntries(wd.filter(i=>f.get('dt_'+i)).map(i=>[i,f.get('dt_'+i)])), session_time:f.get('session_time')||null, duration_min:_dur,
         start_date:f.get('start_date')||null, meeting_platform:f.get('meeting_platform')||null,
         meeting_link:f.get('meeting_link')||null, quran_recitation_level:f.get('quran_recitation_level')||null,
         quran_tajweed_level:f.get('quran_tajweed_level')||null, quran_hifz_level:f.get('quran_hifz_level')||null,

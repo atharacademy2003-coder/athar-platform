@@ -209,18 +209,34 @@ async function init(){
 }
 async function fetchProfile(){
   const { data, error } = await sb.from('profiles').select('*').eq('id', S.session.user.id).single();
-  if(error){ err(error); return null; } return data;
+  if(error){ err(error); return null; }
+  S.pages = [];
+  if(data && data.role === 'supervisor'){
+    const { data: pg } = await sb.from('supervisor_pages').select('page').eq('profile_id', data.id);
+    S.pages = (pg||[]).map(x=>x.page);
+  }
+  return data;
 }
 async function loadProfile(){ S.profile = await fetchProfile(); }
 
 window.addEventListener('hashchange', ()=>{ S.route = location.hash || '#/'; render(); });
 
+const PAGES = [['students','الطلاب'],['teachers','المعلمون'],['parents','أولياء الأمور'],['sessions','الحصص'],['daily','التقرير اليومي'],['packages','الباقات'],['finance','مالية الطلاب'],['finance2','مالية الطلاب ٢'],['sheet','حسابات الطلاب'],['academy-data','داتا الأكاديمية'],['notifications','الإشعارات']];
+function CAN(p){ return S.profile?.role==='admin' || (S.profile?.role==='supervisor' && (S.pages||[]).includes(p)); }
+function roleLabel(){ return S.profile?.role==='admin'?'مسؤول':(S.profile?.role==='supervisor'?'مشرف':'معلم'); }
+
 function navItems(){
   if(S.profile?.role === 'teacher') return [
     ['#/my','حصصي'],['#/my-students','طلابي'],['#/my-account','حسابي'],['#/sessions','جدول الأسبوع'],['#/notifications','الإشعارات']];
-  return [
-    ['#/','الرئيسية'],['#/students','الطلاب'],['#/teachers','المعلمون'],['#/parents','أولياء الأمور'],
-    ['#/sessions','الحصص'],['#/daily','التقرير اليومي'],['#/packages','الباقات'],['#/finance','مالية الطلاب'],['#/finance2','مالية الطلاب ٢'],['#/sheet','حسابات الطلاب'],['#/academy-data','داتا الأكاديمية'],['#/notifications','الإشعارات']];
+  const adminNav = [
+    ['#/students','الطلاب','students'],['#/teachers','المعلمون','teachers'],['#/parents','أولياء الأمور','parents'],
+    ['#/sessions','الحصص','sessions'],['#/daily','التقرير اليومي','daily'],['#/packages','الباقات','packages'],
+    ['#/finance','مالية الطلاب','finance'],['#/finance2','مالية الطلاب ٢','finance2'],['#/sheet','حسابات الطلاب','sheet'],
+    ['#/academy-data','داتا الأكاديمية','academy-data']];
+  if(S.profile?.role === 'supervisor'){
+    return [['#/','الرئيسية'], ...adminNav.filter(n=>CAN(n[2])).map(n=>[n[0],n[1]]), ['#/notifications','الإشعارات']];
+  }
+  return [['#/','الرئيسية'], ...adminNav.map(n=>[n[0],n[1]]), ['#/supervisors','المشرفون'], ['#/notifications','الإشعارات']];
 }
 
 function render(){
@@ -233,23 +249,27 @@ function render(){
     if(!OK.includes(r)) r = '#/my';
   }
   if(r === '#/' && S.profile.role === 'teacher') r = '#/my';
+  if(S.profile.role === 'supervisor'){
+    const OK = navItems().map(n=>n[0]).concat(['#/reports']);
+    if(!OK.includes(r)) r = '#/';
+  }
   const activeR = rSid ? (S.profile.role === 'teacher' ? '#/my-students' : '#/students') : r;
   const title = rSid ? 'تقارير الطالب' : (navItems().find(n=>n[0]===r)||['','الرئيسية'])[1];
   app.innerHTML = `
   <div class="sidebar">
     <div class="logo"><div class="brand"><img src="logo-mark-160.png" srcset="logo-mark-160.png 1x, logo-mark-320.png 2x" width="42" height="42" alt="شعار أكاديمية أثر"><div class="t">منصة أثر<small>أكاديمية أثر لتعليم القرآن</small></div></div></div>
     <nav>${navItems().map(n=>`<a href="${n[0]}" class="${n[0]===activeR?'active':''}"><span>${n[1]}</span></a>`).join('')}</nav>
-    <div class="who"><div class="nm">${esc(S.profile.first_name)} ${esc(S.profile.last_name)} · ${S.profile.role==='admin'?'مسؤول':'معلم'}</div>
+    <div class="who"><div class="nm">${esc(S.profile.first_name)} ${esc(S.profile.last_name)} · ${roleLabel()}</div>
       <button class="btn sm ghost mt" data-action="logout">تسجيل الخروج</button></div>
   </div>
   <div class="main">
-    <div class="topbar"><h2>${title}</h2><div class="flex" style="gap:10px;align-items:center"><div class="muted">${S.profile.role==='admin'?'حساب مسؤول':'حساب معلم'}</div></div></div>
+    <div class="topbar"><h2>${title}</h2><div class="flex" style="gap:10px;align-items:center"><div class="muted">${'حساب '+roleLabel()}</div></div></div>
     <div class="content" id="view"></div>
   </div>`;
   const V = document.getElementById('view');
   ({ '#/':viewDashboard, '#/students':viewStudents, '#/teachers':viewTeachers, '#/parents':viewParents,
      '#/sessions':viewSessions, '#/daily':viewDaily, '#/packages':viewPackages, '#/finance':viewFinance, '#/finance2':viewFinance2, '#/sheet':viewSheet, '#/academy-data':viewAcademyData,
-     '#/my':viewMy, '#/my-students':viewMyStudents, '#/my-account':viewMyAccount, '#/notifications':viewNotifs,
+     '#/supervisors':viewSupervisors, '#/my':viewMy, '#/my-students':viewMyStudents, '#/my-account':viewMyAccount, '#/notifications':viewNotifs,
      '#/reports':el=>viewStudentReports(el, rSid) }[r] || viewDashboard)(V);
 }
 
@@ -502,7 +522,7 @@ async function viewSessions(V){
         ${list.map(s=>`<div class="sess"><span class="t">${ftime(s.session_time)}</span> ${esc(s.student?.full_name)}
           <div class="muted">${esc(s.teacher?.first_name||'')}</div>
           <div class="flex between mt"><span class="badge ${s.status}">${SESS_STATUS[s.status]}</span>
-          ${(S.profile.role==='admin' && s.status==='scheduled')?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">تأجيل</button><button class="btn sm ghost" data-action="sess-tabsent" data-id="${s.id}">المعلم غاب</button>`:''}
+          ${(CAN('sessions') && s.status==='scheduled')?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">تأجيل</button><button class="btn sm ghost" data-action="sess-tabsent" data-id="${s.id}">المعلم غاب</button>`:''}
           ${s.meeting_link?`<a href="${esc(s.meeting_link)}" target="_blank" rel="noopener">دخول</a>`:''}</div></div>`).join('')||'<div class="empty" style="padding:8px">—</div>'}
       </div>`; }).join('')}
     </div>
@@ -939,7 +959,7 @@ async function viewStudents(V){
     .select('*,teacher:profiles!students_teacher_id_fkey(first_name,last_name),parent:parents!students_parent_id_fkey(full_name)')
     .order('created_at',{ascending:false});
   if(error) return err(error);
-  const isAdmin = S.profile.role==='admin';
+  const isAdmin = CAN('students');
   V.innerHTML = `
   <div class="panel">
     <div class="flex between mb"><h3 style="margin:0">الطلاب (${data.length})</h3>
@@ -1283,7 +1303,7 @@ async function viewDaily(V){
     <td>${s.session_date}</td><td>${ftime(s.session_time)}</td><td>${esc(s.student?.full_name)}</td><td>${esc(s.teacher?.first_name||'')}</td>
     <td><span class="badge ${s.status}">${SESS_STATUS[s.status]}</span>${s.rescheduled?' <span class="muted">(منقولة)</span>':''}</td>
     <td>${r?ATT[r.attendance]:'—'}</td><td>${r?.rating? '⭐'.repeat(r.rating):'—'}</td>
-    <td>${esc(repSummary(r)||'—')}</td><td>${esc(hwSummary(r)||'—')}</td><td>${r?.actual_duration_min? r.actual_duration_min+' د':'—'}</td>${S.profile.role==='admin'?`<td>${(s.status!=='done'&&s.status!=='moved'&&s.status!=='cancelled'&&s.status!=='teacher_absent')?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">تأجيل</button>`:''}</td>`:''}</tr>`; }).join('')}</table></div>`:'<div class="empty">لا توجد حصص في هذه المدة</div>'}
+    <td>${esc(repSummary(r)||'—')}</td><td>${esc(hwSummary(r)||'—')}</td><td>${r?.actual_duration_min? r.actual_duration_min+' د':'—'}</td>${CAN('daily')?`<td>${(s.status!=='done'&&s.status!=='moved'&&s.status!=='cancelled'&&s.status!=='teacher_absent')?`<button class="btn sm ghost" data-action="sess-move" data-id="${s.id}">تأجيل</button>`:''}</td>`:''}</tr>`; }).join('')}</table></div>`:'<div class="empty">لا توجد حصص في هذه المدة</div>'}
   </div>`;
   const setR = ()=>{ S.dFrom = document.getElementById('dFrom').value||today(); S.dTo = document.getElementById('dTo').value||S.dFrom; if(S.dTo<S.dFrom) S.dTo=S.dFrom; render(); };
   document.getElementById('dFrom').onchange = setR; document.getElementById('dTo').onchange = setR;
@@ -1323,7 +1343,7 @@ async function viewPackages(V){
     sb.from('package_counters').select('package_id,used_sessions') ]);
   if(error) return err(error);
   const used = {}; (debits||[]).forEach(d=>used[d.package_id]=d.used_sessions);
-  const tapPay = S.profile?.role==='admin';
+  const tapPay = ['packages','finance','finance2','sheet'].some(CAN);
   const showDis = S.pkgShowDis===undefined ? true : !!S.pkgShowDis;
   const vis = (pkgs||[]).filter(p=>showDis || p.student?.status!=='disabled');
   V.innerHTML = `
@@ -1460,7 +1480,7 @@ function presetsHTML(act){
   return P.map(p=>`<button class="btn sm ghost" data-action="${act}" data-f="${p[1]}" data-t="${p[2]}">${p[0]}</button>`).join('');
 }
 function sessRowHTML(s, canReport){
-  const r = RP(s), isAdmin = S.profile.role==='admin';
+  const r = RP(s), isAdmin = CAN('sessions');
   return `<div class="sess" style="padding:10px 12px">
     <div class="flex between"><div><span class="t" style="font-size:15px">${ftime(s.session_time)}</span> · <b>${esc(s.student?.full_name)}</b>
       ${isAdmin?` · <span class="muted">${esc(s.teacher?nm(s.teacher):'—')}</span>`:''} · ${s.duration_min} دقيقة</div>
@@ -1581,7 +1601,7 @@ async function viewSessionsRange(V){
   if(S.sessTeacher) qy = qy.eq('teacher_id',S.sessTeacher);
   if(S.sessStatus) qy = qy.eq('status',S.sessStatus);
   const { data, error } = await qy; if(error) return err(error);
-  const isAdmin = S.profile.role==='admin';
+  const isAdmin = CAN('sessions');
   const { data: teachers } = isAdmin ? await sb.from('profiles').select('id,first_name,last_name').eq('role','teacher') : { data: [] };
   V.innerHTML = `<div class="panel">
     <div class="flex between mb"><h3 style="margin:0">الحصص من ${S.sFrom} إلى ${S.sTo} (${(data||[]).length})</h3>
@@ -1643,6 +1663,71 @@ async function viewMy(V){
   wireRange('my',(f,t)=>{ S.myFrom=f; S.myTo=t; });
 }
 
+/* ================= SUPERVISORS ================= */
+async function viewSupervisors(V){
+  V.innerHTML = '<div class="empty">جار التحميل...</div>';
+  const [{ data: sups, error }, { data: pages }] = await Promise.all([
+    sb.from('profiles').select('id,first_name,last_name,email,status,created_at').eq('role','supervisor').order('created_at'),
+    sb.from('supervisor_pages').select('profile_id,page') ]);
+  if(error) return err(error);
+  const by = {}; (pages||[]).forEach(p=>{ (by[p.profile_id]=by[p.profile_id]||[]).push(p.page); });
+  const label = k => (PAGES.find(p=>p[0]===k)||[k,k])[1];
+  V.innerHTML = `<div class="panel">
+    <div class="flex between mb"><h3 style="margin:0">المشرفون (${(sups||[]).length})</h3>
+      <button class="btn" data-action="sup-add">+ مشرف جديد</button></div>
+    <div class="muted mb">كل مشرف بتحدد له الصفحات اللي يفتحها. اللي مش متفعّل بتتقفل عليه من السيرفر نفسه، مش بس من الشاشة.</div>
+    ${(sups||[]).length?`<div style="overflow:auto"><table><tr><th>الاسم</th><th>الإيميل</th><th>الصفحات المفتوحة</th><th>الحالة</th><th></th></tr>
+    ${sups.map(x=>`<tr><td><b>${esc(nm(x))}</b></td><td class="muted" dir="ltr">${esc(x.email||'')}</td>
+      <td>${(by[x.id]||[]).length? (by[x.id]||[]).map(k=>`<span class="badge">${esc(label(k))}</span>`).join(' ') : '<span class="muted">مفيش صفحات</span>'}</td>
+      <td><span class="badge ${x.status==='active'?'done':'absent'}">${x.status==='active'?'نشط':'معطل'}</span></td>
+      <td class="flex" style="gap:6px"><button class="btn sm" data-action="sup-pages" data-id="${x.id}">الصلاحيات</button>
+        <button class="btn sm ghost" data-action="sup-pw" data-id="${x.id}">كلمة المرور</button>
+        <button class="btn sm ghost" data-action="sup-toggle" data-id="${x.id}" data-v="${x.status==='active'?'0':'1'}">${x.status==='active'?'تعطيل':'تفعيل'}</button></td></tr>`).join('')}</table></div>`
+    :'<div class="empty">مفيش مشرفين لسه. اضغط «+ مشرف جديد».</div>'}
+  </div>`;
+}
+
+async function openSupervisorPages(id){
+  const [{ data: p }, { data: cur }] = await Promise.all([
+    sb.from('profiles').select('first_name,last_name').eq('id',id).single(),
+    sb.from('supervisor_pages').select('page').eq('profile_id',id) ]);
+  const has = new Set((cur||[]).map(x=>x.page));
+  openModal(`<h3>صلاحيات ${esc(nm(p))}</h3>
+    <div class="muted mb">اختار الصفحات اللي المشرف يفتحها. أي صفحة مش متفعّلة بتتقفل عليه في السيرفر كمان.</div>
+    <form id="supPgForm">
+      <div class="checks" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        ${PAGES.map(([k,l])=>`<label><input type="checkbox" name="pg" value="${k}" ${has.has(k)?'checked':''}>${esc(l)}</label>`).join('')}
+      </div>
+      <div class="flex mt"><button class="btn" type="submit">حفظ الصلاحيات</button><button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div>
+    </form>`);
+  document.getElementById('supPgForm').onsubmit = async e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const { error } = await sb.rpc('admin_set_supervisor_pages', { p_user:id, p_pages:f.getAll('pg') });
+    if(error) return err(error);
+    closeModal(); toast('اتحفظت الصلاحيات'); render();
+  };
+}
+
+function openSupervisorAdd(){
+  openModal(`<h3>مشرف جديد</h3>
+  <form id="supAddForm">
+    <div class="row"><div class="field"><label>الاسم الأول *</label><input name="first" required></div>
+      <div class="field"><label>اسم العائلة</label><input name="last"></div></div>
+    <div class="field"><label>الإيميل *</label><input name="email" type="email" dir="ltr" required></div>
+    <div class="field"><label>كلمة المرور *</label><input name="pw" dir="ltr" required minlength="8" value="${genPw()}"></div>
+    <div class="muted mb">بعد الحفظ افتح له الصفحات من زر «الصلاحيات».</div>
+    <div class="flex mt"><button class="btn" type="submit">إنشاء</button><button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div>
+  </form>`);
+  document.getElementById('supAddForm').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target);
+    const { error } = await sb.rpc('admin_create_user', { p_email:f.get('email').trim(), p_password:f.get('pw').trim(), p_role:'supervisor',
+      p_first:f.get('first').trim(), p_last:(f.get('last')||'').trim(), p_gender:null, p_scope:null, p_rate:null });
+    if(error) return err(error);
+    closeModal(); toast('اتعمل حساب المشرف'); render();
+  };
+}
+
 /* ================= MODAL / ACTIONS ================= */
 function openModal(html, wide){
   closeModal();
@@ -1663,6 +1748,17 @@ document.addEventListener('click', async e=>{
     else if(a==='teacher-schedule') openTeacherScheduleModal(id);
     else if(a==='student-add') openStudentModal();
     else if(a==='student-edit') openStudentModal(id);
+    else if(a==='sup-add') openSupervisorAdd();
+    else if(a==='sup-pages') openSupervisorPages(id);
+    else if(a==='sup-toggle'){ const {error}=await sb.from('profiles').update({status: el.dataset.v==='1'?'active':'disabled'}).eq('id',id);
+      if(error) err(error); else { toast('اتحدثت حالة المشرف'); render(); } }
+    else if(a==='sup-pw'){ const {data:t}=await sb.from('profiles').select('first_name,email').eq('id',id).single();
+      openModal(`<h3>تعيين كلمة مرور: ${esc(t?.first_name||'')}</h3><form id="pwForm"><div class="field"><label>كلمة المرور الجديدة</label><input name="pw" id="pwIn" dir="ltr" required minlength="8" value="${genPw()}"></div>
+        <div class="flex mt"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" id="pwSug">اقترح كلمة</button><button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div></form>`);
+      document.getElementById('pwSug').onclick=()=>{ document.getElementById('pwIn').value=genPw(); };
+      document.getElementById('pwForm').onsubmit=async ev=>{ ev.preventDefault(); const pw=new FormData(ev.target).get('pw').trim();
+        const {error}=await sb.rpc('admin_reset_password',{p_user:id,p_password:pw}); if(error) return err(error);
+        closeModal(); toast('اتغيرت كلمة المرور'); }; }
     else if(a==='teacher-add') openTeacherModal();
     else if(a==='teacher-edit') openTeacherModal(id);
     else if(a==='teacher-arch'){ if(!confirm('نقل المعلم للأرشيف (المحذوفون)؟ دخوله هيتقفل وبياناته هتفضل محفوظة.')) return; if(!confirm('تأكيد تاني: متأكد إنك عايز تحذف المعلم ده (هيروح للأرشيف ويقدر ترجعه)؟')) return;

@@ -547,7 +547,7 @@ async function viewFinance(V, silent){
   const _tn = r=>{ const t=r.p.student.teacher; return t?_two(((t.first_name||'')+' '+(t.last_name||'')).trim()):''; };
   const _st = r => r.p.paid ? 'paid' : ((r.sec==='done'||r.u>=r.T) ? 'fin' : 'wait');
   const _col = {paid:['#2e7d32','#f1f8f2','دفع'], fin:['#c0392b','#fdf1f0','خلّص ولم يدفع'], wait:['#f39c12','#fff6e8','لم يدفع بعد']};
-  const card = (r, btn) => { const k=_st(r), c=_col[k]; return `<div class="fcard${r.p.superseded_at?' old':''}" style="font-size:11px;padding:4px 8px;margin-bottom:4px;border-right:4px solid ${c[0]};background:${c[1]}">
+  const card = (r, btn) => { const k=_st(r), c=_col[k]; return `<div class="fcard${r.p.superseded_at?' old':''}" data-n="${esc(normName(r.name))}" style="font-size:11px;padding:4px 8px;margin-bottom:4px;border-right:4px solid ${c[0]};background:${c[1]}">
     <div class="flex between" style="gap:6px"><span><b>${esc(_two(r.name))}</b> · ${esc(_tn(r))} · ${monthLabel(r.mk).split(' ')[0]}</span>
       <span style="color:${c[0]};font-weight:700;white-space:nowrap">${c[2]} · ${Math.min(r.u,r.T)}/${r.T}</span></div>
     ${_bar(Math.min(r.u,r.T),r.T)}
@@ -569,9 +569,9 @@ async function viewFinance(V, silent){
       <div class="fh red">${alertTitle} (${alert.length})</div>${alert.length?byMonth(alert,btns):'<div class="muted">'+alertNote+'</div>'}
       <div class="fh">لم يدفعوا (${pending.length})</div>${pending.length?byMonth(pending,btns):'<div class="muted">—</div>'}
       <div class="fh" style="color:var(--green)">دفعوا (${paidS.length})</div>${paidS.length?byMonth(paidS,()=> ''):'<div class="muted">—</div>'}</div>`; };
-  V.innerHTML = `<div class="fin1" style="font-size:12px"><div class="panel"><h3 style="margin:0 0 8px;font-size:15px">مالية الطلاب</h3>${topBoxes}</div>
+  V.innerHTML = `<div class="fin1" style="font-size:12px"><div class="panel"><h3 style="margin:0 0 8px;font-size:15px">مالية الطلاب</h3><div class="flex mb" style="gap:8px;align-items:center;flex-wrap:wrap"><input id="fin1-q" type="search" placeholder="ابحث باسم الطالب" autocomplete="off" value="${esc(S.f1q||'')}" style="flex:1 1 220px;min-width:0;max-width:340px;padding:10px 12px;font-size:16px" oninput="stuSearch(this.value,'#view','fin1-q-n','f1q')"><span id="fin1-q-n" class="muted"></span></div>${topBoxes}</div>
   <div class="muted mb" style="font-size:11px">العداد بيحسب حصص الباقة النشطة: أخضر لحد ٧٥٪ من الباقة، أصفر بعدها، وأحمر عند اكتمال الباقة. «شهر كامل» = اكتمال حصص الباقة. كل بطاقة عليها اسم شهر الباقة (شهر بدايتها). أول ما الباقة تكتمل بتتقفل كسجل مالي بحالتها (دفعت/لم تُدفع) وبتبدأ الدورة الجديدة تلقائيا بعدّاد جديد وبطاقة جديدة باسم الشهر الجديد.</div>
-  <div class="fin2">${col('prepaid','بيدفعوا مقدم','خلّصوا الباقة بدون ما يدفعوا','لا أحد')}${col('postpaid','بيدفعوا مؤخر','لازم أطالبه بالدفع','لا أحد')}</div></div>`;
+  <div class="fin2" id="fin1-cards">${col('prepaid','بيدفعوا مقدم','خلّصوا الباقة بدون ما يدفعوا','لا أحد')}${col('postpaid','بيدفعوا مؤخر','لازم أطالبه بالدفع','لا أحد')}</div></div>`;
 }
 async function openFinPayModal(pkgId){
   const { data: p, error } = await sb.from('packages').select('*,student:students(full_name),payments:package_payments(amount)').eq('id',pkgId).single();
@@ -628,7 +628,7 @@ async function viewFinance2(V, silent){
     const lbl = !paid ? '' : (c.sec==='start'
       ? ` <span class="modelbl" role="button" tabindex="0" aria-label="تبديل مقدم مؤخر" data-action="f2-mode" data-sid="${p.student_id}" data-v="${mode}" title="اضغط للتبديل بين مقدم ومؤخر" style="cursor:pointer">(بيدفع ${mode==='postpaid'?'مؤخر':'مقدم'})</span>`
       : ' <span class="modelbl">(بيدفع مؤخر)</span>');
-    return `<div class="fcard">
+    return `<div class="fcard" data-n="${esc(normName(p.student.full_name))}">
       <div class="flex between"><span><b>${esc(p.student.full_name)}</b>${lbl}</span>
         <span class="pmarks"><span class="pcr ${paid?'ok':''}" role="button" tabindex="0" aria-label="تسجيل الدفع" title="دفع — اضغط للتسجيل" data-action="f2-paid" data-id="${p.id}" data-v="1" data-price="${p.price||0}" data-cur="${p.currency||''}" style="cursor:pointer">${paid?'✓':''}</span><span class="psq ${!paid?'bad':''}" role="button" tabindex="0" aria-label="لم يدفع" title="لم يدفع — اضغط للإلغاء" data-action="f2-paid" data-id="${p.id}" data-v="0" style="cursor:pointer">${!paid?'✗':''}</span></span></div>
       ${bar(c.u,c.T)}
@@ -638,7 +638,7 @@ async function viewFinance2(V, silent){
   const adv = cards.filter(c=>c.sec==='start' && !c.p.paid && (c.idx===1 || (c.p.student.pay_mode||'')==='prepaid'));
   const chip = (c,cls)=>`<span class="payb ${cls}" style="margin-left:6px;margin-bottom:4px">${cls==='unpaid'?'✗':'•'} ${chipLabel(c.p)}</span>`;
   let html = `<div class="panel">
-    <div class="flex between mb"><h3 style="margin:0">مالية الطلاب ٢</h3></div>
+    <div class="flex between mb"><h3 style="margin:0">مالية الطلاب ٢</h3><input id="fin2-q" type="search" placeholder="ابحث باسم الطالب" autocomplete="off" value="${esc(S.f2q||'')}" style="flex:0 1 300px;min-width:0;padding:10px 12px;font-size:16px" oninput="stuSearch(this.value,'#view','fin2-q-n','f2q')"></div><div class="muted" id="fin2-q-n"></div>
     <div class="muted mb">كل عمود هو رقم الشهر (الدورة) للطالب: الشهر (1) أول باقة ليه، (2) ثاني باقة… وتحت كل شهر: «بدأ» (قبل آخر حصتين)، «على وشك الانتهاء» (دخل في آخر حصتين)، «انتهى» (اكتملت الباقة). علامات كل كارت (اضغط عليها للتحكم): ○ دفع (دوس عليها تتظلل خضرا ✓ ويتسجل الدفع) و□ لم يدفع (دوس عليها تتظلل حمرا ✗ ويتلغى الدفع). لو دفع وهو في «بدأ» يتكتب بعد اسمه (بيدفع مقدم)، ولو دفع في «على وشك الانتهاء» أو «انتهى» يتكتب (بيدفع مؤخر).</div>
     <div class="fsec done"><div class="fsech">مؤخر (${ud.length})</div>
       <div class="muted" style="font-size:11px;margin-bottom:5px">(الناس اللي دخلت خانة انتهى ولسه ما دفعتش)</div>
@@ -745,7 +745,7 @@ async function viewSheet(V){
   const sumRow=(label,kind)=>`<tr class="xsum"><td class="xname">${label}</td>${MN.map((_,i)=>`<td colspan="2">${line(i+1,kind)}</td>`).join('')}</tr>`;
   const two=x=>String(x||'').replace(/^\s*تجريبي\s*\d+\s*-\s*/,'').trim().split(/\s+/).slice(0,2).join(' ');
   const tnm=t=>t?two(((t.first_name||'')+' '+(t.last_name||'')).trim()):'';
-  const stuRow=st=>`<tr><td class="xname">${esc(two(st.name))}${tnm(st.teacher)?' · '+esc(tnm(st.teacher)):''}${st.lastMk?' · '+monthLabel(st.lastMk).split(' ')[0]:''}</td>${MN.map((_,i)=>{ const mm=st.months[i+1];
+  const stuRow=st=>`<tr data-n="${esc(normName(st.name))}"><td class="xname">${esc(two(st.name))}${tnm(st.teacher)?' · '+esc(tnm(st.teacher)):''}${st.lastMk?' · '+monthLabel(st.lastMk).split(' ')[0]:''}</td>${MN.map((_,i)=>{ const mm=st.months[i+1];
       if(!mm||!mm.any) return '<td></td><td></td>';
       const paid = mm.allPaid;
       const CURW={OMR:'ريال',AED:'درهم',USD:'$',EGP:'ج.م'};
@@ -755,7 +755,7 @@ async function viewSheet(V){
     return `<tr class="xsec"><td class="xname">${title}</td><td colspan="24">${list.length} طالب</td></tr>` +
       (list.map(stuRow).join('')||`<tr><td class="xname muted" colspan="25">لا يوجد</td></tr>`); };
   V.innerHTML = `<div class="panel">
-    <div class="flex between mb"><h3 style="margin:0">حسابات الطلاب · سنة ${yr}</h3>
+    <div class="flex between mb"><h3 style="margin:0">حسابات الطلاب · سنة ${yr}</h3><input id="sheet-q" type="search" placeholder="ابحث باسم الطالب" autocomplete="off" value="${esc(S.sq||'')}" style="flex:0 1 300px;min-width:0;padding:10px 12px;font-size:16px" oninput="stuSearch(this.value,'#view','sheet-q-n','sq')">
       ${years.length>1?`<select id="sheetYear" style="width:auto">${years.map(y=>`<option value="${y}" ${y===yr?'selected':''}>${y}</option>`).join('')}</select>`:''}</div>
     <div class="muted mb">نفس شكل شيت «حسابات الطلاب»: كل طالب صف وكل شهر عمود (الخانة اليمين = مقدم، اليسار = مؤخر، الملوّن أخضر = مدفوع، الرمادي = لم يُدفع بعد). الصفوف الفوق ملخص كل شهر: الإجمالي والمدفوع والباقي، وصف للمقدم وصف للمؤخر.</div>
     <div class="xwrap"><table class="xl"><thead>
@@ -1286,24 +1286,54 @@ async function viewDaily(V){
 }
 
 /* ================= PACKAGES ================= */
+function normName(x){ return String(x||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/[ىئ]/g,'ي').replace(/ؤ/g,'و').replace(/\s+/g,' ').trim().toLowerCase(); }
+let _pkgT=null;
+function pkgSearch(v){ clearTimeout(_pkgT); _pkgT=setTimeout(()=>{ const q=normName(v); const parts=q.split(' ').filter(Boolean); let n=0,tot=0;
+  document.querySelectorAll('#pkg-tbl tr[data-n]').forEach(tr=>{ tot++; const t=tr.getAttribute('data-n'); const ok=parts.every(w=>t.indexOf(w)>=0); tr.style.display=ok?'':'none'; if(ok) n++; });
+  const el=document.getElementById('pkg-q-n'); if(el) el.textContent = parts.length ? (n+' من '+tot) : ''; },80); }
+function pkgShowDisabled(v){ S.pkgShowDis = !!v; render(); }
+function pkgSort(v){ S.pkgSort = v==='date'?'date':'normal';
+  const tbl=document.getElementById('pkg-tbl'); if(!tbl) return;
+  const rows=[...tbl.querySelectorAll('tr[data-mk]')];
+  rows.sort((a,b)=>{ const ia=+a.dataset.i||0, ib=+b.dataset.i||0;
+    const da=+a.dataset.ds||0, db=+b.dataset.ds||0;
+    if(da!==db) return da-db;
+    if(S.pkgSort!=='date') return ia-ib;
+    const ka=a.dataset.mk||'', kb=b.dataset.mk||'';
+    if(ka!==kb) return ka<kb?-1:1;
+    const pa=+a.dataset.pd||0, pb=+b.dataset.pd||0;
+    if(pa!==pb) return pa-pb;
+    return ia-ib; });
+  rows.forEach(r=>tbl.appendChild(r)); }
+let _stuT=null;
+function stuSearch(v, sel, cnt, key){ if(key!=null) S[key]=v||''; clearTimeout(_stuT); _stuT=setTimeout(()=>{ const q=normName(v); const parts=q.split(' ').filter(Boolean); let n=0,tot=0;
+  document.querySelectorAll(sel+' [data-n]').forEach(tr=>{ tot++; const t=tr.getAttribute('data-n'); const ok=parts.every(w=>t.indexOf(w)>=0); tr.style.display=ok?'':'none'; if(ok) n++; });
+  const el=document.getElementById(cnt); if(el) el.textContent = parts.length ? (n+' من '+tot) : ''; },80); }
+
 async function viewPackages(V){
-  V.innerHTML = '<div class="empty">جار التحميل...</div>';
+  if(!V.firstChild) V.innerHTML = '<div class="empty">جار التحميل...</div>';
   const [{ data: pkgs, error }, { data: debits }] = await Promise.all([
-    sb.from('packages').select('*,student:students(full_name),payments:package_payments(amount,paid_on)').order('created_at',{ascending:false}),
+    sb.from('packages').select('*,student:students(full_name,status,teacher:profiles!students_teacher_id_fkey(first_name,last_name)),payments:package_payments(amount,paid_on)').order('created_at',{ascending:false}),
     sb.from('package_counters').select('package_id,used_sessions') ]);
   if(error) return err(error);
   const used = {}; (debits||[]).forEach(d=>used[d.package_id]=d.used_sessions);
+  const tapPay = S.profile?.role==='admin';
+  const showDis = !!S.pkgShowDis;
+  const vis = (pkgs||[]).filter(p=>showDis || p.student?.status!=='disabled');
   V.innerHTML = `
   <div class="panel">
     <div class="flex between mb"><h3 style="margin:0">الباقات</h3><button class="btn" data-action="pkg-add">+ باقة جديدة</button></div>
-    ${(()=>{ const by={}; (pkgs||[]).forEach(p=>{ const c=p.currency; by[c]=by[c]||{price:0,paid:0,n:0,done:0}; const sm=(p.payments||[]).reduce((a,x)=>a+Number(x.amount),0); by[c].price+=Number(p.price||0); by[c].paid+=sm; by[c].n++; if(p.paid) by[c].done++; });
+    ${(()=>{ const by={}; vis.forEach(p=>{ const c=p.currency; by[c]=by[c]||{price:0,paid:0,n:0,done:0}; const sm=(p.payments||[]).reduce((a,x)=>a+Number(x.amount),0); by[c].price+=Number(p.price||0); by[c].paid+=sm; by[c].n++; if(p.paid) by[c].done++; });
       return '<div class="flex mb" style="flex-wrap:wrap;gap:10px">'+Object.keys(by).map(c=>`<div class="sess" style="padding:10px 14px"><b>${CUR[c]||c}</b><div class="muted">${by[c].done} من ${by[c].n} باقات تم دفعها</div><div>المدفوع <b style="color:var(--green)">${fm(by[c].paid,c)}</b> · المتبقي <b style="color:var(--danger)">${fm(Math.max(0,by[c].price-by[c].paid),c)}</b></div></div>`).join('')+'</div>'; })()}
-    <div style="overflow:auto"><table><tr><th>الطالب</th><th>الشهر</th><th>الحصص (مستخدم/إجمالي)</th><th>المتبقي</th><th>الدفع</th><th>السعر</th><th>المدفوع</th><th>المتبقي للدفع</th><th>آخر دفعة</th><th>الحالة</th><th></th></tr>
-    ${(pkgs||[]).map(p=>{ const u = used[p.id]||0, rem = p.total_sessions-u;
+    <div class="flex mb" style="gap:8px;align-items:center"><input id="pkg-q" type="search" placeholder="🔍 ابحث باسم الطالب" autocomplete="off" style="flex:1 1 auto;min-width:0;max-width:560px;padding:15px 18px;font-size:19px;font-weight:600;border-radius:12px;border:2px solid var(--green)" oninput="pkgSearch(this.value)"><span id="pkg-q-n" class="muted"></span><label class="flex" style="gap:6px;align-items:center;font-size:14px;cursor:pointer;white-space:nowrap"><input type="checkbox" id="pkg-showdis" ${showDis?'checked':''} onchange="pkgShowDisabled(this.checked)" style="width:18px;height:18px"> إظهار المعطلين</label><select id="pkg-sort" onchange="pkgSort(this.value)" style="padding:15px 14px;font-size:16px;font-weight:600;border-radius:12px;border:2px solid var(--line);cursor:pointer"><option value="normal"${(S.pkgSort||"normal")==="normal"?" selected":""}>الترتيب العادي</option><option value="date"${S.pkgSort==="date"?" selected":""}>حسب التاريخ (الأقدم فوق · غير المدفوع الأول)</option></select></div>
+    <div style="overflow:auto"><table id="pkg-tbl"><tr><th>الطالب</th><th>المعلم</th><th>الشهر</th><th>الحصص (مستخدم/إجمالي)</th><th>المتبقي</th><th>الدفع</th><th>السعر</th><th>المدفوع</th><th>المتبقي للدفع</th><th>آخر دفعة</th><th>الحالة</th><th></th></tr>
+    ${vis.map((p,pi)=>{ const u = used[p.id]||0, rem = p.total_sessions-u;
       const sum = (p.payments||[]).reduce((a,x)=>a+Number(x.amount),0);
       const last = (p.payments||[]).map(x=>x.paid_on).sort().pop();
-      const due = p.price!=null ? Math.max(0,Number(p.price)-sum) : null; return `<tr>
-      <td><b>${esc(p.student?.full_name)}</b></td><td><span class="chip monthc">${monthLabel((p.started_at||'').slice(0,7))}</span></td><td>${u} / ${p.total_sessions}</td>
+      const due = p.price!=null ? Math.max(0,Number(p.price)-sum) : null;
+      const _t = p.student?.teacher; const tch = _t ? (((_t.first_name||'')+' '+(_t.last_name||'')).trim()) : '';
+      return `<tr data-n="${esc(normName(p.student?.full_name))}" data-i="${pi}" data-mk="${(p.started_at||'').slice(0,7)}" data-pd="${p.paid?1:0}" data-ds="${p.student?.status==='disabled'?1:0}">
+      <td ${tapPay?`data-action="student-pay" data-id="${p.student_id}" data-pkg="${p.id}" title="كشف الحساب" style="cursor:pointer"`:''}><b>${esc(p.student?.full_name)}</b>${p.student?.status==='disabled'?' <span class="badge disabled">معطل</span>':''}${tapPay?' <span class="muted" style="font-size:10px">↗</span>':''}</td><td class="muted" style="font-size:11px;white-space:nowrap">${esc(tch||'—')}</td><td><span class="chip monthc">${monthLabel((p.started_at||'').slice(0,7))}</span></td><td>${u} / ${p.total_sessions}</td>
       <td><b style="color:${rem<=2?'var(--danger)':'var(--green)'}">${rem}</b></td>
       <td><span class="badge ${p.mode}">${MODE[p.mode]}</span></td>
       <td>${fm(p.price,p.currency)}</td><td>${fm(sum,p.currency)}</td>
@@ -1314,6 +1344,7 @@ async function viewPackages(V){
         <button class="btn sm" data-action="student-pay" data-id="${p.student_id}" data-pkg="${p.id}">كشف الحساب</button></td></tr>`; }).join('')}</table></div>
     <div class="muted mt">الحضور والغياب بدون عذر يخصمان من الباقة تلقائيا عند تسليم تقرير الحصة. الغياب بعذر لا يخصم. العملة يحددها المدير لكل باقة (ريال عماني / درهم / دولار).</div>
   </div>`;
+  pkgSort(S.pkgSort||'normal');
 }
 
 async function openPackageModal(id){

@@ -755,7 +755,7 @@ async function viewSheet(V){
     return `<tr class="xsec"><td class="xname">${title}</td><td colspan="24">${list.length} طالب</td></tr>` +
       (list.map(stuRow).join('')||`<tr><td class="xname muted" colspan="25">لا يوجد</td></tr>`); };
   V.innerHTML = `<div class="panel">
-    <div class="flex between mb"><h3 style="margin:0">حسابات الطلاب · سنة ${yr}</h3><input id="sheet-q" type="search" placeholder="ابحث باسم الطالب" autocomplete="off" value="${esc(S.sq||'')}" style="flex:0 1 300px;min-width:0;padding:10px 12px;font-size:16px" oninput="stuSearch(this.value,'#view','sheet-q-n','sq')">
+    <div class="flex between mb"><h3 style="margin:0">حسابات الطلاب · سنة ${yr}</h3><input id="sheet-q" type="search" placeholder="ابحث باسم الطالب" autocomplete="off" value="${esc(S.sq||'')}" style="flex:0 1 300px;min-width:0;padding:10px 12px;font-size:16px" oninput="stuSearch(this.value,'#view','sheet-q-n','sq')"><span id="sheet-q-n" class="muted" style="margin-right:8px"></span>
       ${years.length>1?`<select id="sheetYear" style="width:auto">${years.map(y=>`<option value="${y}" ${y===yr?'selected':''}>${y}</option>`).join('')}</select>`:''}</div>
     <div class="muted mb">نفس شكل شيت «حسابات الطلاب»: كل طالب صف وكل شهر عمود (الخانة اليمين = مقدم، اليسار = مؤخر، الملوّن أخضر = مدفوع، الرمادي = لم يُدفع بعد). الصفوف الفوق ملخص كل شهر: الإجمالي والمدفوع والباقي، وصف للمقدم وصف للمؤخر.</div>
     <div class="xwrap"><table class="xl"><thead>
@@ -1318,7 +1318,7 @@ async function viewPackages(V){
   if(error) return err(error);
   const used = {}; (debits||[]).forEach(d=>used[d.package_id]=d.used_sessions);
   const tapPay = S.profile?.role==='admin';
-  const showDis = !!S.pkgShowDis;
+  const showDis = S.pkgShowDis===undefined ? true : !!S.pkgShowDis;
   const vis = (pkgs||[]).filter(p=>showDis || p.student?.status!=='disabled');
   V.innerHTML = `
   <div class="panel">

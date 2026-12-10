@@ -785,11 +785,12 @@ function openReportChoice(sessionId){
       <button class="btn ghost" type="button" data-action="modal-close">إلغاء</button></div>`);
 }
 async function openReportModal(sessionId, type){
-  const { data: s, error } = await sb.from('sessions').select('*,student:students(full_name),report:session_reports(*)').eq('id',sessionId).single();
+  const { data: s, error } = await sb.from('sessions').select('*,student:students(full_name,duration_min),report:session_reports(*)').eq('id',sessionId).single();
   if(error) return err(error);
   const r = RP(s) || {};
   if(!type) type = r.id ? rpType(r) : 'Q';
   const isF = type==='F';
+  const fixedDur = (s.student && s.student.duration_min) ? +s.student.duration_min : null;
   const opt = (name,label,val)=>`<div class="field"><button type="button" class="btn sm ghost" data-action="opt-toggle" data-target="opt_${name}">+ ${label} (اختياري)</button><div id="opt_${name}" style="${val?'':'display:none'};margin-top:6px"><textarea name="${name}" rows="2" placeholder="${label}">${esc(val||'')}</textarea></div></div>`;
   openModal(`<h3>${isF?'تقرير تأسيس القراءة والكتابة':'تقرير تحفيظ القرآن'} · ${esc(s.student?.full_name)} · ${s.session_date} ${ftime(s.session_time)}</h3>
   <form id="rpForm">
@@ -797,7 +798,7 @@ async function openReportModal(sessionId, type){
       ${Object.entries(ATT).map(([k,v])=>`<label><input type="radio" name="attendance" value="${k}" ${r.attendance===k?'checked':''} required>${v}</label>`).join('')}
     </div></div>
     <div class="row">
-      <div class="field"><label>المدة الفعلية (دقيقة)</label><input name="actual_duration_min" type="number" min="5" step="5" value="${r.actual_duration_min||s.duration_min}"></div>
+      <div class="field"><label>مدة الحصة (ثابتة من خطة الطالب)</label><input name="dur_show" type="text" value="${fixedDur!=null?fixedDur+' دقيقة':'—'}" readonly disabled><div class="muted" style="margin-top:4px">${fixedDur!=null?'المدة بتتحدد من خطة الطالب ومش قابلة للتعديل.':'⚠️ الطالب ده ملوش مدة محددة في خطته — كلّم الإدارة قبل ما تسلّم التقرير.'}</div></div>
       <div class="field"><label>التقييم</label><select name="rating"><option value="">—</option>${[1,2,3,4,5].map(n=>`<option ${r.rating===n?'selected':''}>${n}</option>`).join('')}</select></div>
     </div>
     ${isF ? `<div class="sec">ما تم خلال الحلقة</div>
@@ -820,9 +821,10 @@ async function openReportModal(sessionId, type){
   </form>`);
   document.getElementById('rpForm').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
+    if(fixedDur==null) return toast('مدة الحصة مش محددة في خطة الطالب — كلّم الإدارة', true);
     const p = { attendance:f.get('attendance'), rating:f.get('rating')?+f.get('rating'):null,
       ...Object.fromEntries(RFIELDS.map(k=>[k,(f.get(k)||'').trim()||null])), notes:f.get('notes')||null,
-      staff_notes:f.get('staff_notes')||null, actual_duration_min:+f.get('actual_duration_min')||null };
+      staff_notes:f.get('staff_notes')||null, actual_duration_min:fixedDur };
     if(isF){ p.covered = '§F§ ' + ((f.get('covered')||'').trim()); p.homework = (f.get('homework')||'').trim()||null; } else { p.covered = null; p.homework = null; }
     let res;
     if(r.id) res = await sb.from('session_reports').update(p).eq('id',r.id);

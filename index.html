@@ -177,7 +177,7 @@ const MODE = {prepaid:'مقدم',postpaid:'مؤخر'};
 const GENDER = {male:'ذكر',female:'أنثى'};
 const pad = n => String(n).padStart(2,'0');
 const dstr = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
-const nowM = () => { const n = new Date(); return new Date(n.getTime() + (n.getTimezoneOffset() + 240) * 60000); }; // Asia/Muscat (+4): academy local time
+const nowM = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'Africa/Cairo' })); // Africa/Cairo (DST-safe): academy local time
 const today = () => dstr(nowM());
 const ftime = t => t ? t.slice(0,5) : '';
 const money = n => (n==null?'—':String(n));

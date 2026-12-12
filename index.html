@@ -1239,14 +1239,14 @@ async function renderStatement(el, tid, month){
     sb.from('sessions').select('student_id,session_date,session_time,duration_min,status,student:students(full_name),report:session_reports(attendance,actual_duration_min,shared_at)')
       .eq('teacher_id',tid).gte('session_date',from).lte('session_date',to).order('session_date').order('session_time'),
     sb.from('trial_sessions').select('student_id,amount_cents,minutes,note,sheet_state').eq('teacher_id',tid).eq('month',month),
-    sb.from('students').select('id,full_name').eq('teacher_id',tid).order('full_name') ]);
+    sb.from('students').select('id,full_name,duration_min').eq('teacher_id',tid).order('full_name') ]);
   if(error) return err(error);
   const _mr=(tr?.mr||[]).find(x=>x.month===month); const rate = Number(_mr?_mr.hourly_rate:(tr?.hourly_rate||0)); const cur = tr?.currency||'EGP';
   const done = (ss||[]).filter(s=>s.status==='done' || (RP(s)?.shared_at && s.status!=='cancelled' && s.status!=='moved' && s.status!=='teacher_absent'));
   const mins = s => (RP(s)?.actual_duration_min) || s.duration_min;
   const totalMin = done.reduce((a,s)=>a+mins(s),0);
   const _sr={}; (srr||[]).forEach(x=>_sr[x.student_id]=Number(x.hourly_rate)); const rt = s=> (_sr[s.student_id]!==undefined?_sr[s.student_id]:rate);
-  const trials = tri||[]; const trialPay = trials.reduce((a,x)=>a+Number(x.amount_cents)/100,0);
+  const trials = tri||[]; const trialPay = trials.reduce((a,x)=>a+Number(x.amount_cents),0);
   const pay = Math.round(done.reduce((a,s)=>a+mins(s)*rt(s)/60,0)) + trialPay;
   el.innerHTML = `<div class="flex between mb"><div><b>${esc(nm(t))}</b> · أجر الساعة ${fm(rate,cur)}</div>
     <div class="flex"><label style="margin:0">الشهر</label><input type="month" id="stMonth" value="${month}" style="width:auto"></div></div>
@@ -1255,20 +1255,27 @@ async function renderStatement(el, tid, month){
       <div class="card"><div class="num">${fm(pay,cur)}</div><div class="lbl">المستحق هذا الشهر</div></div>
       <div class="card"><div class="num">${(ss||[]).filter(s=>s.status==='scheduled').length}</div><div class="lbl">حصص قادمة بالشهر</div></div></div>
     ${(done.length||trials.length)?`<table><tr><th>التاريخ</th><th>الطالب</th><th>المدة</th><th>المستحق</th></tr>
-    ${done.map(s=>`<tr><td>${s.session_date} ${ftime(s.session_time)}</td><td>${esc(s.student?.full_name)}</td><td>${mins(s)} د</td><td>${fm(Math.round(mins(s)*rt(s)/60),cur)}</td></tr>`).join('')}${trials.map(x=>`<tr><td>حصة تجريبية</td><td>${esc((stuList||[]).find(z=>z.id===x.student_id)?.full_name||'')}</td><td>${x.minutes?x.minutes+' د':'—'}</td><td>${fm(Math.round(Number(x.amount_cents)/100),cur)}</td></tr>`).join('')}</table>`:'<div class="empty">لا توجد حصص منفذة في هذا الشهر</div>'}
+    ${done.map(s=>`<tr><td>${s.session_date} ${ftime(s.session_time)}</td><td>${esc(s.student?.full_name)}</td><td>${mins(s)} د</td><td>${fm(Math.round(mins(s)*rt(s)/60),cur)}</td></tr>`).join('')}${trials.map(x=>`<tr><td>حصة تجريبية</td><td>${esc((stuList||[]).find(z=>z.id===x.student_id)?.full_name||'')}</td><td>${x.minutes?x.minutes+' د':'—'}</td><td>${fm(x.amount_cents,cur)}</td></tr>`).join('')}</table>`:'<div class="empty">لا توجد حصص منفذة في هذا الشهر</div>'}
     <div class="panel mt"><h3>حصة تجريبية (بفلوس في عمود AO)</h3>
       <div class="flex"><select id="trStu" style="min-width:180px">${(stuList||[]).map(z=>`<option value="${z.id}">${esc(z.full_name)}</option>`).join('')}</select>
-      <input id="trAmt" type="number" step="1" min="1" placeholder="المبلغ جنيه" style="width:130px">
+      <input id="trAmt" type="number" step="0.01" min="0.01" placeholder="المبلغ جنيه" style="width:130px">
       <button class="btn" id="trAdd">إضافة</button></div>
       <div class="muted">بتتسجل على المنصة وفي مرتب المعلم، وبتتحول تلقائيًا لعمود AO في شيت المعلم لنفس الشهر.</div></div>
     <div class="muted mt">المستحق = مدة الحصة الفعلية × أجر الساعة، بـ${CUR[cur]||cur}، للحصص اللي اتسجل تقريرها واتشارك على واتساب (حضور).</div>`;
   document.getElementById('stMonth').onchange = e=>{ if(e.target.value) renderStatement(el, tid, e.target.value); };
   const _trBtn = document.getElementById('trAdd');
   if(_trBtn) _trBtn.onclick = async ()=>{
-    const sid = document.getElementById('trStu')?.value; const amt = Number(document.getElementById('trAmt')?.value||0);
+    const sid = document.getElementById('trStu')?.value;
+    const _st = (stuList||[]).find(z=>z.id===sid);
+    const _dur = Number(_st?.duration_min||0);
+    const _srate = (_st && _sr[_st.id]!==undefined) ? Number(_sr[_st.id]) : rate;
+    const _suggest = (_dur && _srate) ? Math.round(_dur*_srate/60) : 0;
+    const _amtEl = document.getElementById('trAmt');
+    if(_amtEl && !Number(_amtEl.value) && _suggest) _amtEl.value = (_suggest/100).toFixed(2);
+    const amt = Number(document.getElementById('trAmt')?.value||0);
     if(!sid || !(amt>0)) return alert('اختار الطالب واكتب المبلغ');
     _trBtn.disabled = true; _trBtn.textContent = '...';
-    const { data: r, error: e2 } = await sb.rpc('admin_add_trial', { p_student: sid, p_month: month, p_amount: amt });
+    const { data: r, error: e2 } = await sb.rpc('admin_add_trial', { p_student: sid, p_month: month, p_amount: amt, p_minutes: _dur || null });
     _trBtn.disabled = false; _trBtn.textContent = 'إضافة';
     if(e2) return alert('حصل خطأ: '+e2.message);
     renderStatement(el, tid, month);
@@ -1660,7 +1667,7 @@ async function viewMy(V){
   const _rate = Number(((_tr?.mr||[]).find(x=>x.month===_m)||_tr||{}).hourly_rate||0);
   const _ssd = (_ss||[]).filter(x=>x.status==='done' || (RP(x)?.shared_at && x.status!=='cancelled' && x.status!=='moved' && x.status!=='teacher_absent'));
   const _min = _ssd.reduce((a,x)=>a+((RP(x)?.actual_duration_min)||x.duration_min),0);
-  const salaryBox = `<a href="#/my-account" style="text-decoration:none;color:inherit"><div class="panel" style="border-right:5px solid #c9a227;background:#fffdf3;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><div class="muted">💰 مرتبك هذا الشهر (حتى الآن)</div><div style="font-size:26px;font-weight:700;color:#1e7e4b">${fm(Math.round(_ssd.reduce((a,x)=>a+((RP(x)?.actual_duration_min)||x.duration_min)*(((_srr||[]).find(z=>z.student_id===x.student_id)||{hourly_rate:_rate}).hourly_rate)/60,0))+(_tri||[]).reduce((a,x)=>a+Number(x.amount_cents)/100,0),_tr?.currency||'EGP')}</div></div><div class="muted" style="text-align:left">${_ssd.length} حصة · ${(_min/60).toFixed(2)} ساعة<br>الحصص اللي اتشاركت بس</div></div></a>`;
+  const salaryBox = `<a href="#/my-account" style="text-decoration:none;color:inherit"><div class="panel" style="border-right:5px solid #c9a227;background:#fffdf3;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><div class="muted">💰 مرتبك هذا الشهر (حتى الآن)</div><div style="font-size:26px;font-weight:700;color:#1e7e4b">${fm(Math.round(_ssd.reduce((a,x)=>a+((RP(x)?.actual_duration_min)||x.duration_min)*(((_srr||[]).find(z=>z.student_id===x.student_id)||{hourly_rate:_rate}).hourly_rate)/60,0))+(_tri||[]).reduce((a,x)=>a+Number(x.amount_cents),0),_tr?.currency||'EGP')}</div></div><div class="muted" style="text-align:left">${_ssd.length} حصة · ${(_min/60).toFixed(2)} ساعة<br>الحصص اللي اتشاركت بس</div></div></a>`;
   V.innerHTML = salaryBox + `${pend.length?`<div class="panel" style="border-right:5px solid #25a244">
       <h3 style="color:#1e7e4b">📲 تقارير محفوظة بانتظار المشاركة (${pend.length})</h3>
       <div class="muted mb">الحصة ما بتتحسب ولا بتتخصم ولا بيتحسب أجرك غير لما تدوس «شارك على واتساب».</div>

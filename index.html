@@ -541,6 +541,8 @@ function fLevel(u,T){ const x = T>0 ? u/T : 0; return x>=1 ? 'red' : (x>=0.75 ? 
 const FMONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 function chipLabel(p){ const nm0 = String(p.student.full_name||'').replace(/^\s*تجريبي\s*\d+\s*-\s*/,''); const t = p.student.teacher; const tn = t ? ((t.first_name||'')+' '+(t.last_name||'')).trim() : '';
   return esc(nm0) + (tn?' · '+esc(tn):'') + ' · ' + monthLabel((p.started_at||'').slice(0,7)); }
+// الشهر السابق بحساب نصي بحت (من غير Date ولا توقيت، عشان مايفرقش مع أي توقيت)
+function prevMonth(mk){ let y=+mk.slice(0,4), m=+mk.slice(5,7)-1; if(m<1){ m=12; y--; } return y+'-'+String(m).padStart(2,'0'); }
 function monthLabel(mk){ if(!mk) return '—'; const p=mk.split('-'); return FMONTHS[+p[1]-1]+' '+p[0]; }
 async function viewFinance(V, silent){
   if(!silent) V.innerHTML = '<div class="empty">جار التحميل...</div>';
@@ -1415,8 +1417,7 @@ async function viewPackages(V){
   const tapPay = ['packages','finance','finance2','sheet'].some(CAN);
   const showDis = S.pkgShowDis===undefined ? true : !!S.pkgShowDis;
   const curM = today().slice(0,7);
-  const _pm = new Date(curM+'-01T00:00:00'); _pm.setMonth(_pm.getMonth()-1);
-  const prevM = _pm.toISOString().slice(0,7);
+  const prevM = prevMonth(curM);
   if(!S.pkgMonth) S.pkgMonth = curM;
   const vis = (pkgs||[]).filter(p=>showDis || p.student?.status!=='disabled')
     .filter(p=>S.pkgMonth==='all' || ((p.started_at||'').slice(0,7)===S.pkgMonth));

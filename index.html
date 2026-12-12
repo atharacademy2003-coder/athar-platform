@@ -1434,8 +1434,10 @@ async function viewPackages(V){
       const rows = Object.keys(by).map(c=>`<div>المدفوع <b style="color:var(--green)">${fm(by[c].paid,c)}</b> · المتبقي <b style="color:var(--danger)">${fm(Math.max(0,by[c].price-by[c].paid),c)}</b></div>`).join('') || '<div class="muted">مفيش باقات</div>';
       const t = Object.keys(by).reduce((a,c)=>({n:a.n+by[c].n, done:a.done+by[c].done}), {n:0,done:0});
       return `<div class="sess" style="padding:10px 14px;border-right:5px solid ${tone}"><b>${label}</b><div class="muted">${t.n} باقة · ${t.done} مدفوعة</div>${rows}</div>`; };
-  const totalsHTML = _card('إجمالي المعروض (بعد الفلاتر)', allVis, '#1e7e4b')
-    + _card('الإجمالي الكلي — '+(S.pkgMonth==='all'?'كل الشهور':monthLabel(S.pkgMonth)), scopeAll, '#c9a227');
+  // كارت واحد: الإجماليات على كل باقات نطاق الشهر المختار (محسوبة مرة واحدة، مش على الصفوف المعروضة)
+  const _scopeLabel = S.pkgMonth==='all' ? 'كل الشهور' : monthLabel(S.pkgMonth);
+  const _byS = _sums(scopeAll);
+  const totalsHTML = (Object.keys(_byS).map(c=>`<div class="sess" style="padding:10px 14px"><b>${CUR[c]||c}</b><div class="muted">${_byS[c].done} من ${_byS[c].n} باقات تم دفعها</div><div>المدفوع <b style="color:var(--green)">${fm(_byS[c].paid,c)}</b> · المتبقي <b style="color:var(--danger)">${fm(Math.max(0,_byS[c].price-_byS[c].paid),c)}</b></div><div class="muted" style="font-size:12px">النطاق: ${_scopeLabel}</div></div>`).join('')) || '<div class="sess" style="padding:10px 14px"><div class="muted">مفيش باقات في النطاق ده</div></div>';
   const _tch = p => { const t=p.student?.teacher; return t?(((t.first_name||'')+' '+(t.last_name||'')).trim()):''; };
   const _paid = p => p.paid?1:0;
   const _nmk = p => normName(p.student?.full_name);

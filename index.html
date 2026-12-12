@@ -1258,16 +1258,35 @@ async function renderStatement(el, tid, month){
     ${done.map(s=>`<tr><td>${s.session_date} ${ftime(s.session_time)}</td><td>${esc(s.student?.full_name)}</td><td>${mins(s)} د</td><td>${fm(Math.round(mins(s)*rt(s)/60),cur)}</td></tr>`).join('')}${trials.map(x=>`<tr><td>حصة تجريبية</td><td>${esc((stuList||[]).find(z=>z.id===x.student_id)?.full_name||'')}</td><td>${x.minutes?x.minutes+' د':'—'}</td><td>${fm(x.amount_cents,cur)}</td></tr>`).join('')}</table>`:'<div class="empty">لا توجد حصص منفذة في هذا الشهر</div>'}
     <div class="panel mt"><h3>حصة تجريبية (بفلوس في عمود AO)</h3>
       <div class="flex"><select id="trStu" style="min-width:180px">${(stuList||[]).map(z=>`<option value="${z.id}">${esc(z.full_name)}</option>`).join('')}</select>
+      <input id="trMin" type="number" step="1" min="1" placeholder="الدقايق" style="width:100px" title="عدد دقايق الحصة التجريبية">
       <input id="trAmt" type="number" step="0.01" min="0.01" placeholder="المبلغ جنيه" style="width:130px">
       <button class="btn" id="trAdd">إضافة</button></div>
       <div class="muted">بتتسجل على المنصة وفي مرتب المعلم، وبتتحول تلقائيًا لعمود AO في شيت المعلم لنفس الشهر.</div></div>
     <div class="muted mt">المستحق = مدة الحصة الفعلية × أجر الساعة، بـ${CUR[cur]||cur}، للحصص اللي اتسجل تقريرها واتشارك على واتساب (حضور).</div>`;
   document.getElementById('stMonth').onchange = e=>{ if(e.target.value) renderStatement(el, tid, e.target.value); };
+  const _trStuEl = document.getElementById('trStu');
+  const _trMinEl = document.getElementById('trMin');
+  const _trAmtEl = document.getElementById('trAmt');
+  const _stuRate = id => { const st = (stuList||[]).find(z=>z.id===id); return (st && _sr[st.id]!==undefined) ? Number(_sr[st.id]) : rate; };
+  const _recalcAmt = ()=>{
+    const m = Number(_trMinEl?.value||0); const rr = _stuRate(_trStuEl?.value);
+    if(m>0 && rr>0 && _trAmtEl) _trAmtEl.value = (Math.round(m*rr/60)/100).toFixed(2);
+  };
+  const _fillMin = ()=>{
+    const st = (stuList||[]).find(z=>z.id===_trStuEl?.value);
+    const d = Number(st?.duration_min||0);
+    if(_trMinEl) _trMinEl.value = d>0 ? d : '';
+    _recalcAmt();
+  };
+  if(_trStuEl) _trStuEl.onchange = _fillMin;
+  if(_trMinEl) _trMinEl.oninput = _recalcAmt;
+  if(_trStuEl) _fillMin();
   const _trBtn = document.getElementById('trAdd');
   if(_trBtn) _trBtn.onclick = async ()=>{
     const sid = document.getElementById('trStu')?.value;
     const _st = (stuList||[]).find(z=>z.id===sid);
-    const _dur = Number(_st?.duration_min||0);
+    const _minIn = Number(document.getElementById('trMin')?.value||0);
+    const _dur = _minIn>0 ? _minIn : Number(_st?.duration_min||0);
     const _srate = (_st && _sr[_st.id]!==undefined) ? Number(_sr[_st.id]) : rate;
     const _suggest = (_dur && _srate) ? Math.round(_dur*_srate/60) : 0;
     const _amtEl = document.getElementById('trAmt');
@@ -1275,7 +1294,7 @@ async function renderStatement(el, tid, month){
     const amt = Number(document.getElementById('trAmt')?.value||0);
     if(!sid || !(amt>0)) return alert('اختار الطالب واكتب المبلغ');
     _trBtn.disabled = true; _trBtn.textContent = '...';
-    const { data: r, error: e2 } = await sb.rpc('admin_add_trial', { p_student: sid, p_month: month, p_amount: amt, p_minutes: _dur || null });
+    const { data: r, error: e2 } = await sb.rpc('admin_add_trial', { p_student: sid, p_month: month, p_amount: amt, p_minutes: _minIn>0 ? _minIn : (_dur || null) });
     _trBtn.disabled = false; _trBtn.textContent = 'إضافة';
     if(e2) return alert('حصل خطأ: '+e2.message);
     renderStatement(el, tid, month);

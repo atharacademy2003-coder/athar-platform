@@ -965,9 +965,11 @@ async function viewStudents(V){
   V.innerHTML = `
   <div class="panel">
     <div class="flex between mb"><h3 style="margin:0">الطلاب (${data.length})</h3>
-      ${isAdmin?'<button class="btn" data-action="student-add">+ إضافة طالب (مع ولي الأمر والباقة)</button>':''}</div>
+      <div class="flex" style="gap:8px;align-items:center;flex-wrap:wrap">
+      <select id="stu-sort" onchange="stuSort(this.value)" style="padding:12px 14px;font-size:16px;font-weight:600;border-radius:12px;border:2px solid var(--line);cursor:pointer"><option value="normal"${(S.stuSort||"normal")!=="teacher"?" selected":""}>الترتيب العادي</option><option value="teacher"${S.stuSort==="teacher"?" selected":""}>حسب المعلم (أبجدي)</option></select>
+      ${isAdmin?'<button class="btn" data-action="student-add">+ إضافة طالب (مع ولي الأمر والباقة)</button>':''}</div></div>
     ${data.length?`<table><tr><th>الاسم</th><th>النوع</th><th>البلد</th><th>المعلم</th><th>ولي الأمر</th><th>الموعد الأسبوعي</th><th>الحالة</th>${isAdmin?'<th></th>':''}</tr>
-    ${data.map(s=>`<tr data-t="${esc(s.teacher?nm(s.teacher):'')}" data-tn="${esc(s.teacher?nm(s.teacher):'بدون معلم')}">
+    ${data.map(s=>`<tr data-n="${esc(normName(s.full_name))}" data-t="${esc(s.teacher?nm(s.teacher):'')}" data-tn="${esc(s.teacher?nm(s.teacher):'بدون معلم')}">
       <td><b>${esc(s.full_name)}</b></td><td>${GENDER[s.gender]||'—'}</td><td>${esc(s.country||'—')}</td>
       <td>${s.teacher?esc(nm(s.teacher)):'—'}</td>
       <td>${esc(s.parent?.full_name||'—')}</td>
@@ -978,8 +980,9 @@ async function viewStudents(V){
         <button class="btn sm ghost" data-action="student-pay" data-id="${s.id}">كشف الحساب</button></td>`:''}
     </tr>`).join('')}</table>`:'<div class="empty">لا يوجد طلاب بعد</div>'}
   </div>`;
-  if(data.length) groupRowsByTeacher('#view table', isAdmin?8:7, 'طالب');
+  if(data.length && S.stuSort==='teacher') groupRowsByTeacher('#view table', isAdmin?8:7, 'طالب');
 }
+function stuSort(v){ S.stuSort = v==='teacher'?'teacher':'normal'; render(); }
 
 async function openStudentModal(id){
   const [{ data: teachers }, { data: parents }] = await Promise.all([
@@ -1366,7 +1369,7 @@ function pkgSearch(v){ clearTimeout(_pkgT); _pkgT=setTimeout(()=>{ const q=normN
   const el=document.getElementById('pkg-q-n'); if(el) el.textContent = parts.length ? (n+' من '+tot) : '';
   document.querySelectorAll('#pkg-tbl tr.grp').forEach(h=>{ let x=h.nextElementSibling, any=false; while(x && !x.classList.contains('grp')){ if(x.dataset.n!==undefined && x.style.display!=='none') any=true; x=x.nextElementSibling; } h.style.display = any?'':'none'; }); },80); }
 function pkgShowDisabled(v){ S.pkgShowDis = !!v; render(); }
-function pkgSort(v){ S.pkgSort = v==='date'?'date':'normal';
+function pkgSort(v){ S.pkgSort = (v==='date'||v==='teacher')?v:'normal';
   const tbl=document.getElementById('pkg-tbl'); if(!tbl) return;
   const rows=[...tbl.querySelectorAll('tr[data-mk]')];
   rows.sort((a,b)=>{ const ia=+a.dataset.i||0, ib=+b.dataset.i||0;
@@ -1378,7 +1381,9 @@ function pkgSort(v){ S.pkgSort = v==='date'?'date':'normal';
     const pa=+a.dataset.pd||0, pb=+b.dataset.pd||0;
     if(pa!==pb) return pa-pb;
     return ia-ib; });
-  rows.forEach(r=>tbl.appendChild(r)); groupRowsByTeacher('#pkg-tbl', 12, 'باقة'); }
+  rows.forEach(r=>tbl.appendChild(r));
+  if(S.pkgSort==='teacher') groupRowsByTeacher('#pkg-tbl', 12, 'باقة');
+  else [...tbl.querySelectorAll('tr.grp')].forEach(h=>h.remove()); }
 // تجميع أي جدول حسب المعلم: مجموعات المعلمين أبجديًا، والصفوف بترتيبها الحالي جوه كل مجموعة.
 function groupRowsByTeacher(sel, colspan, unit){
   const tbl=document.querySelector(sel); if(!tbl) return;
@@ -1386,7 +1391,7 @@ function groupRowsByTeacher(sel, colspan, unit){
   if(!rows.length) return;
   [...tbl.querySelectorAll('tr.grp')].forEach(h=>h.remove());
   const counts={}; rows.forEach(r=>{ const k=r.dataset.t||''; counts[k]=(counts[k]||0)+1; });
-  rows.sort((a,b)=>(a.dataset.t||'~').localeCompare(b.dataset.t||'~','ar'));
+  rows.sort((a,b)=>(a.dataset.t||'~').localeCompare(b.dataset.t||'~','ar') || String(a.dataset.n||'').localeCompare(String(b.dataset.n||''),'ar'));
   let cur=null;
   rows.forEach(r=>{ const t=r.dataset.t||''; if(t!==cur){ cur=t;
       const tr=document.createElement('tr'); tr.className='grp';
@@ -1414,7 +1419,7 @@ async function viewPackages(V){
     <div class="flex between mb"><h3 style="margin:0">الباقات</h3><button class="btn" data-action="pkg-add">+ باقة جديدة</button></div>
     ${(()=>{ const by={}; vis.forEach(p=>{ const c=p.currency; by[c]=by[c]||{price:0,paid:0,n:0,done:0}; const sm=(p.payments||[]).reduce((a,x)=>a+Number(x.amount),0); by[c].price+=Number(p.price||0); by[c].paid+=sm; by[c].n++; if(p.paid) by[c].done++; });
       return '<div class="flex mb" style="flex-wrap:wrap;gap:10px">'+Object.keys(by).map(c=>`<div class="sess" style="padding:10px 14px"><b>${CUR[c]||c}</b><div class="muted">${by[c].done} من ${by[c].n} باقات تم دفعها</div><div>المدفوع <b style="color:var(--green)">${fm(by[c].paid,c)}</b> · المتبقي <b style="color:var(--danger)">${fm(Math.max(0,by[c].price-by[c].paid),c)}</b></div></div>`).join('')+'</div>'; })()}
-    <div class="flex mb" style="gap:8px;align-items:center"><input id="pkg-q" type="search" placeholder="🔍 ابحث باسم الطالب" autocomplete="off" style="flex:1 1 auto;min-width:0;max-width:560px;padding:15px 18px;font-size:19px;font-weight:600;border-radius:12px;border:2px solid var(--green)" oninput="pkgSearch(this.value)"><span id="pkg-q-n" class="muted"></span><label class="flex" style="gap:6px;align-items:center;font-size:14px;cursor:pointer;white-space:nowrap"><input type="checkbox" id="pkg-showdis" ${showDis?'checked':''} onchange="pkgShowDisabled(this.checked)" style="width:18px;height:18px"> إظهار المعطلين</label><select id="pkg-sort" onchange="pkgSort(this.value)" style="padding:15px 14px;font-size:16px;font-weight:600;border-radius:12px;border:2px solid var(--line);cursor:pointer"><option value="normal"${(S.pkgSort||"normal")==="normal"?" selected":""}>الترتيب العادي</option><option value="date"${S.pkgSort==="date"?" selected":""}>حسب التاريخ (الأقدم فوق · غير المدفوع الأول)</option></select></div>
+    <div class="flex mb" style="gap:8px;align-items:center"><input id="pkg-q" type="search" placeholder="🔍 ابحث باسم الطالب" autocomplete="off" style="flex:1 1 auto;min-width:0;max-width:560px;padding:15px 18px;font-size:19px;font-weight:600;border-radius:12px;border:2px solid var(--green)" oninput="pkgSearch(this.value)"><span id="pkg-q-n" class="muted"></span><label class="flex" style="gap:6px;align-items:center;font-size:14px;cursor:pointer;white-space:nowrap"><input type="checkbox" id="pkg-showdis" ${showDis?'checked':''} onchange="pkgShowDisabled(this.checked)" style="width:18px;height:18px"> إظهار المعطلين</label><select id="pkg-sort" onchange="pkgSort(this.value)" style="padding:15px 14px;font-size:16px;font-weight:600;border-radius:12px;border:2px solid var(--line);cursor:pointer"><option value="normal"${(S.pkgSort||"normal")==="normal"?" selected":""}>الترتيب العادي</option><option value="date"${S.pkgSort==="date"?" selected":""}>حسب التاريخ (الأقدم فوق · غير المدفوع الأول)</option><option value="teacher"${S.pkgSort==="teacher"?" selected":""}>حسب المعلم (أبجدي)</option></select></div>
     <div style="overflow:auto"><table id="pkg-tbl"><tr><th>الطالب</th><th>المعلم</th><th>الشهر</th><th>الحصص (مستخدم/إجمالي)</th><th>المتبقي</th><th>الدفع</th><th>السعر</th><th>المدفوع</th><th>المتبقي للدفع</th><th>آخر دفعة</th><th>الحالة</th><th></th></tr>
     ${vis.map((p,pi)=>{ const u = used[p.id]||0, rem = p.total_sessions-u;
       const sum = (p.payments||[]).reduce((a,x)=>a+Number(x.amount),0);
@@ -1435,7 +1440,6 @@ async function viewPackages(V){
     <div class="muted mt">الحضور والغياب بدون عذر يخصمان من الباقة تلقائيا عند تسليم تقرير الحصة. الغياب بعذر لا يخصم. العملة يحددها المدير لكل باقة (ريال عماني / درهم / دولار).</div>
   </div>`;
   pkgSort(S.pkgSort||'normal');
-  groupRowsByTeacher('#pkg-tbl', 12, 'باقة');
 }
 
 async function openSessionsModal(id){

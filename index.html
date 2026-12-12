@@ -1369,7 +1369,9 @@ function pkgSearch(v){ clearTimeout(_pkgT); _pkgT=setTimeout(()=>{ const q=normN
   const el=document.getElementById('pkg-q-n'); if(el) el.textContent = parts.length ? (n+' من '+tot) : '';
   document.querySelectorAll('#pkg-tbl tr.grp').forEach(h=>{ let x=h.nextElementSibling, any=false; while(x && !x.classList.contains('grp')){ if(x.dataset.n!==undefined && x.style.display!=='none') any=true; x=x.nextElementSibling; } h.style.display = any?'':'none'; }); },80); }
 function pkgShowDisabled(v){ S.pkgShowDis = !!v; render(); }
+function pkgMonth(v){ S.pkgMonth = v || today().slice(0,7); render(); }
 function pkgSort(v){ S.pkgSort = (v==='date'||v==='teacher')?v:'normal';
+  if(S.pkgSort!=='date'){ render(); return; }
   const tbl=document.getElementById('pkg-tbl'); if(!tbl) return;
   const rows=[...tbl.querySelectorAll('tr[data-mk]')];
   rows.sort((a,b)=>{ const ia=+a.dataset.i||0, ib=+b.dataset.i||0;
@@ -1382,8 +1384,7 @@ function pkgSort(v){ S.pkgSort = (v==='date'||v==='teacher')?v:'normal';
     if(pa!==pb) return pa-pb;
     return ia-ib; });
   rows.forEach(r=>tbl.appendChild(r));
-  if(S.pkgSort==='teacher') groupRowsByTeacher('#pkg-tbl', 12, 'باقة');
-  else [...tbl.querySelectorAll('tr.grp')].forEach(h=>h.remove()); }
+  applyPkgGroups(); }
 // تجميع أي جدول حسب المعلم: مجموعات المعلمين أبجديًا، والصفوف بترتيبها الحالي جوه كل مجموعة.
 function groupRowsByTeacher(sel, colspan, unit){
   const tbl=document.querySelector(sel); if(!tbl) return;
@@ -1413,13 +1414,23 @@ async function viewPackages(V){
   const used = {}; (debits||[]).forEach(d=>used[d.package_id]=d.used_sessions);
   const tapPay = ['packages','finance','finance2','sheet'].some(CAN);
   const showDis = S.pkgShowDis===undefined ? true : !!S.pkgShowDis;
-  const vis = (pkgs||[]).filter(p=>showDis || p.student?.status!=='disabled');
+  const curM = today().slice(0,7);
+  const _pm = new Date(curM+'-01T00:00:00'); _pm.setMonth(_pm.getMonth()-1);
+  const prevM = _pm.toISOString().slice(0,7);
+  if(!S.pkgMonth) S.pkgMonth = curM;
+  const vis = (pkgs||[]).filter(p=>showDis || p.student?.status!=='disabled')
+    .filter(p=>S.pkgMonth==='all' || ((p.started_at||'').slice(0,7)===S.pkgMonth));
+  const _tch = p => { const t=p.student?.teacher; return t?(((t.first_name||'')+' '+(t.last_name||'')).trim()):''; };
+  const _paid = p => p.paid?1:0;
+  const _nmk = p => normName(p.student?.full_name);
+  if(S.pkgSort==='teacher') vis.sort((a,b)=> (_tch(a)||'~').localeCompare(_tch(b)||'~','ar') || _paid(a)-_paid(b) || _nmk(a).localeCompare(_nmk(b),'ar'));
+  else if((S.pkgSort||'normal')!=='date') vis.sort((a,b)=> _paid(a)-_paid(b) || _nmk(a).localeCompare(_nmk(b),'ar'));
   V.innerHTML = `
   <div class="panel">
     <div class="flex between mb"><h3 style="margin:0">الباقات</h3><button class="btn" data-action="pkg-add">+ باقة جديدة</button></div>
     ${(()=>{ const by={}; vis.forEach(p=>{ const c=p.currency; by[c]=by[c]||{price:0,paid:0,n:0,done:0}; const sm=(p.payments||[]).reduce((a,x)=>a+Number(x.amount),0); by[c].price+=Number(p.price||0); by[c].paid+=sm; by[c].n++; if(p.paid) by[c].done++; });
       return '<div class="flex mb" style="flex-wrap:wrap;gap:10px">'+Object.keys(by).map(c=>`<div class="sess" style="padding:10px 14px"><b>${CUR[c]||c}</b><div class="muted">${by[c].done} من ${by[c].n} باقات تم دفعها</div><div>المدفوع <b style="color:var(--green)">${fm(by[c].paid,c)}</b> · المتبقي <b style="color:var(--danger)">${fm(Math.max(0,by[c].price-by[c].paid),c)}</b></div></div>`).join('')+'</div>'; })()}
-    <div class="flex mb" style="gap:8px;align-items:center"><input id="pkg-q" type="search" placeholder="🔍 ابحث باسم الطالب" autocomplete="off" style="flex:1 1 auto;min-width:0;max-width:560px;padding:15px 18px;font-size:19px;font-weight:600;border-radius:12px;border:2px solid var(--green)" oninput="pkgSearch(this.value)"><span id="pkg-q-n" class="muted"></span><label class="flex" style="gap:6px;align-items:center;font-size:14px;cursor:pointer;white-space:nowrap"><input type="checkbox" id="pkg-showdis" ${showDis?'checked':''} onchange="pkgShowDisabled(this.checked)" style="width:18px;height:18px"> إظهار المعطلين</label><select id="pkg-sort" onchange="pkgSort(this.value)" style="padding:15px 14px;font-size:16px;font-weight:600;border-radius:12px;border:2px solid var(--line);cursor:pointer"><option value="normal"${(S.pkgSort||"normal")==="normal"?" selected":""}>الترتيب العادي</option><option value="date"${S.pkgSort==="date"?" selected":""}>حسب التاريخ (الأقدم فوق · غير المدفوع الأول)</option><option value="teacher"${S.pkgSort==="teacher"?" selected":""}>حسب المعلم (أبجدي)</option></select></div>
+    <div class="flex mb" style="gap:8px;align-items:center"><input id="pkg-q" type="search" placeholder="🔍 ابحث باسم الطالب" autocomplete="off" style="flex:1 1 auto;min-width:0;max-width:560px;padding:15px 18px;font-size:19px;font-weight:600;border-radius:12px;border:2px solid var(--green)" oninput="pkgSearch(this.value)"><span id="pkg-q-n" class="muted"></span><label class="flex" style="gap:6px;align-items:center;font-size:14px;cursor:pointer;white-space:nowrap"><input type="checkbox" id="pkg-showdis" ${showDis?'checked':''} onchange="pkgShowDisabled(this.checked)" style="width:18px;height:18px"> إظهار المعطلين</label><select id="pkg-month" onchange="pkgMonth(this.value)" style="padding:15px 14px;font-size:16px;font-weight:600;border-radius:12px;border:2px solid var(--line);cursor:pointer"><option value="${curM}"${S.pkgMonth===curM?' selected':''}>الشهر الحالي (${monthLabel(curM)})</option><option value="${prevM}"${S.pkgMonth===prevM?' selected':''}>الشهر السابق (${monthLabel(prevM)})</option><option value="all"${S.pkgMonth==='all'?' selected':''}>كل الشهور</option></select><select id="pkg-sort" onchange="pkgSort(this.value)" style="padding:15px 14px;font-size:16px;font-weight:600;border-radius:12px;border:2px solid var(--line);cursor:pointer"><option value="normal"${(S.pkgSort||"normal")==="normal"?" selected":""}>الترتيب العادي</option><option value="date"${S.pkgSort==="date"?" selected":""}>حسب التاريخ (الأقدم فوق · غير المدفوع الأول)</option><option value="teacher"${S.pkgSort==="teacher"?" selected":""}>حسب المعلم (أبجدي)</option></select></div>
     <div style="overflow:auto"><table id="pkg-tbl"><tr><th>الطالب</th><th>المعلم</th><th>الشهر</th><th>الحصص (مستخدم/إجمالي)</th><th>المتبقي</th><th>الدفع</th><th>السعر</th><th>المدفوع</th><th>المتبقي للدفع</th><th>آخر دفعة</th><th>الحالة</th><th></th></tr>
     ${vis.map((p,pi)=>{ const u = used[p.id]||0, rem = p.total_sessions-u;
       const sum = (p.payments||[]).reduce((a,x)=>a+Number(x.amount),0);
@@ -1439,7 +1450,12 @@ async function viewPackages(V){
         <button class="btn sm" data-action="student-pay" data-id="${p.student_id}" data-pkg="${p.id}">كشف الحساب</button></td></tr>`; }).join('')}</table></div>
     <div class="muted mt">الحضور والغياب بدون عذر يخصمان من الباقة تلقائيا عند تسليم تقرير الحصة. الغياب بعذر لا يخصم. العملة يحددها المدير لكل باقة (ريال عماني / درهم / دولار).</div>
   </div>`;
-  pkgSort(S.pkgSort||'normal');
+  applyPkgGroups();
+}
+function applyPkgGroups(){
+  const tbl=document.getElementById('pkg-tbl'); if(!tbl) return;
+  [...tbl.querySelectorAll('tr.grp')].forEach(h=>h.remove());
+  if(S.pkgSort==='teacher') groupRowsByTeacher('#pkg-tbl', 12, 'باقة');
 }
 
 async function openSessionsModal(id){

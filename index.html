@@ -1392,7 +1392,7 @@ function groupRowsByTeacher(sel, colspan, unit){
   if(!rows.length) return;
   [...tbl.querySelectorAll('tr.grp')].forEach(h=>h.remove());
   const counts={}; rows.forEach(r=>{ const k=r.dataset.t||''; counts[k]=(counts[k]||0)+1; });
-  rows.sort((a,b)=>(a.dataset.t||'~').localeCompare(b.dataset.t||'~','ar') || String(a.dataset.n||'').localeCompare(String(b.dataset.n||''),'ar'));
+  rows.sort((a,b)=>(a.dataset.t||'~').localeCompare(b.dataset.t||'~','ar') || ((+a.dataset.pd||0)-(+b.dataset.pd||0)) || String(a.dataset.n||'').localeCompare(String(b.dataset.n||''),'ar'));
   let cur=null;
   rows.forEach(r=>{ const t=r.dataset.t||''; if(t!==cur){ cur=t;
       const tr=document.createElement('tr'); tr.className='grp';

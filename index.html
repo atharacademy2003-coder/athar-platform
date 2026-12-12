@@ -543,6 +543,20 @@ function chipLabel(p){ const nm0 = String(p.student.full_name||'').replace(/^\s*
   return esc(nm0) + (tn?' · '+esc(tn):'') + ' · ' + monthLabel((p.started_at||'').slice(0,7)); }
 // الشهر السابق بحساب نصي بحت (من غير Date ولا توقيت، عشان مايفرقش مع أي توقيت)
 function prevMonth(mk){ let y=+mk.slice(0,4), m=+mk.slice(5,7)-1; if(m<1){ m=12; y--; } return y+'-'+String(m).padStart(2,'0'); }
+// حالة الدفع: من الفلوس المسجلة فعلًا، مش من السعر المخزّن
+function payState(p, paidSum){
+  const sum = Number(paidSum||0); const price = (p && p.price!=null) ? Number(p.price) : null;
+  if(sum <= 0) return { key:'unpaid', label:'غير مدفوعة', cls:'absent' };
+  if(price!=null && price>0 && sum < price) return { key:'partial', label:'مدفوعة جزئيًا', cls:'moved' };
+  return { key:'paid', label:'مدفوعة', cls:'done' };
+}
+// حالة اكتمال الباقة: من الحصص، مش من الفلوس
+function doneState(p, used){
+  const u = Number(used||0), t = Number((p&&p.total_sessions)||0);
+  if(t>0 && u>=t) return { label:'مكتملة', cls:'moved' };
+  if(p && p.active) return { label:'جارية', cls:'scheduled' };
+  return { label:'منتهية', cls:'moved' };
+}
 function monthLabel(mk){ if(!mk) return '—'; const p=mk.split('-'); return FMONTHS[+p[1]-1]+' '+p[0]; }
 async function viewFinance(V, silent){
   if(!silent) V.innerHTML = '<div class="empty">جار التحميل...</div>';
@@ -1160,7 +1174,7 @@ async function openPaymentsModal(sid, pkgSel){
     <div class="card"><div class="num" style="color:${totRem>0?'var(--danger)':'var(--green)'}">${fm(totRem,cc)}</div><div class="lbl">المتبقي</div></div></div>
    <h4 class="mt">الباقات</h4>
    <table><tr><th>الشهر</th><th>الحصص</th><th>السعر</th><th>مدفوع + خصم</th><th>المتبقي</th><th>الحالة</th></tr>
-   ${pks.map(p=>{ const sum=paidSum(p), rem=p.price!=null?Math.max(0,Number(p.price)-sum):null; return `<tr><td>${monthLabel((p.started_at||'').slice(0,7))}${p.active?'':' <span class="muted">(منتهية)</span>'}</td><td>${p.total_sessions}</td><td>${p.price!=null?fm(p.price,p.currency):'—'}</td><td>${fm(sum,p.currency)}</td><td style="color:${rem>0?'var(--danger)':'inherit'}">${rem!=null?fm(rem,p.currency):'—'}</td><td><span class="badge ${p.paid?'done':'absent'}">${p.paid?'مدفوعة':'غير مكتملة'}</span></td></tr>`; }).join('')}</table>
+   ${pks.map(p=>{ const sum=paidSum(p), rem=p.price!=null?Math.max(0,Number(p.price)-sum):null; return `<tr><td>${monthLabel((p.started_at||'').slice(0,7))}${p.active?'':' <span class="muted">(منتهية)</span>'}</td><td>${p.total_sessions}</td><td>${p.price!=null?fm(p.price,p.currency):'—'}</td><td>${fm(sum,p.currency)}</td><td style="color:${rem>0?'var(--danger)':'inherit'}">${rem!=null?fm(rem,p.currency):'—'}</td><td>${(()=>{ const _ps=payState(p,sum), _ds=doneState(p, p.used_sessions); return `<span class="badge ${_ps.cls}">${_ps.label}</span> <span class="badge ${_ds.cls}">${_ds.label}</span>`; })()}</td></tr>`; }).join('')}</table>
    <h4 class="mt">سجل القيود</h4>
    ${all.length?`<table><tr><th>التاريخ</th><th>النوع</th><th>المبلغ</th><th>الطريقة</th><th>الباقة</th><th>ملاحظة</th><th></th></tr>
     ${all.map(x=>{ const isRev=Number(x.amount)<0, reversed=revSet.has(x.id); return `<tr style="${isRev?'color:var(--danger)':''}${reversed?';opacity:.6':''}"><td>${x.paid_on}</td><td>${PAY_KIND[x.kind||'payment']}${isRev?' (عكسي)':''}</td><td>${fm(x.amount,x.currency)}</td><td>${esc(x.method||'—')}</td><td>${monthLabel((x.pk.started_at||'').slice(0,7))}</td><td>${esc(x.note||'')}</td>
@@ -1429,7 +1443,8 @@ async function viewPackages(V){
   const monthCountsHTML = Object.keys(_mc).sort().map(k=>`${monthLabel(k)}: <b>${_mc[k]}</b>`).join(' · ')+` · الإجمالي <b>${(pkgs||[]).length}</b>`;
   // إجماليات محسوبة مرة واحدة على مجموعة كاملة (مش على الصفوف المعروضة)
   const _sums = list => { const by={}; (list||[]).forEach(p=>{ const c=p.currency||'EGP'; by[c]=by[c]||{price:0,paid:0,n:0,done:0};
-      by[c].price+=Number(p.price||0); by[c].paid+=(p.payments||[]).reduce((a,x)=>a+Number(x.amount),0); by[c].n++; if(p.paid) by[c].done++; }); return by; };
+      const _sm=(p.payments||[]).reduce((a,x)=>a+Number(x.amount),0);
+      by[c].price+=Number(p.price||0); by[c].paid+=_sm; by[c].n++; if(payState(p,_sm).key==='paid') by[c].done++; }); return by; };
   const _card = (label, list, tone) => { const by=_sums(list);
       const rows = Object.keys(by).map(c=>`<div>المدفوع <b style="color:var(--green)">${fm(by[c].paid,c)}</b> · المتبقي <b style="color:var(--danger)">${fm(Math.max(0,by[c].price-by[c].paid),c)}</b></div>`).join('') || '<div class="muted">مفيش باقات</div>';
       const t = Object.keys(by).reduce((a,c)=>({n:a.n+by[c].n, done:a.done+by[c].done}), {n:0,done:0});
@@ -1451,6 +1466,7 @@ async function viewPackages(V){
     <div style="overflow:auto"><table id="pkg-tbl"><tr><th>الطالب</th><th>المعلم</th><th>الشهر</th><th>الحصص (مستخدم/إجمالي)</th><th>المتبقي</th><th>الدفع</th><th>السعر</th><th>المدفوع</th><th>المتبقي للدفع</th><th>آخر دفعة</th><th>الحالة</th><th></th></tr>
     ${vis.map((p,pi)=>{ const u = used[p.id]||0, rem = p.total_sessions-u;
       const sum = (p.payments||[]).reduce((a,x)=>a+Number(x.amount),0);
+      const _ps = payState(p, sum), _ds = doneState(p, u);
       const last = (p.payments||[]).map(x=>x.paid_on).sort().pop();
       const due = p.price!=null ? Math.max(0,Number(p.price)-sum) : null;
       const _t = p.student?.teacher; const tch = _t ? (((_t.first_name||'')+' '+(_t.last_name||'')).trim()) : '';
@@ -1461,7 +1477,7 @@ async function viewPackages(V){
       <td>${fm(p.price,p.currency)}</td><td>${fm(sum,p.currency)}</td>
       <td><b style="color:${due>0?'var(--danger)':'var(--green)'}">${fm(due,p.currency)}</b></td>
       <td class="muted">${last||'—'}</td>
-      <td><span class="badge ${p.paid?'done':'absent'}">${p.paid?'✔ تم الدفع':'غير مدفوعة'}</span> <span class="badge ${p.active?'scheduled':'moved'}">${p.active?'نشطة':'منتهية'}</span></td>
+      <td><span class="badge ${_ps.cls}">${_ps.label}</span> <span class="badge ${_ds.cls}">${_ds.label}</span></td>
       <td class="flex"><button class="btn sm ghost" data-action="pkg-sessions" data-id="${p.id}">عدد الحصص</button>
         <button class="btn sm ghost" data-action="pkg-edit" data-id="${p.id}">تعديل</button>
         <button class="btn sm" data-action="student-pay" data-id="${p.student_id}" data-pkg="${p.id}">كشف الحساب</button></td></tr>`; }).join('')}</table></div>
@@ -1488,7 +1504,7 @@ async function openSessionsModal(id){
        ${hist.map(h=>`<tr><td><b>${h.old_total}</b></td><td><b style="color:var(--green)">${h.new_total}</b></td><td class="muted">${esc(h.note||'—')}</td><td class="muted">${esc(h.who?((h.who.first_name||'')+' '+(h.who.last_name||'')).trim():'—')}</td><td class="muted" style="font-size:11px">${String(h.created_at||'').slice(0,16).replace('T',' ')}</td></tr>`).join('')}</table></div>`
     : '<div class="muted mt">مفيش تعديلات سابقة على الباقة دي.</div>';
   openModal(`<h3>عدد حصص الباقة · ${esc(p.student?.full_name)}</h3>
-    <div class="muted mb">${monthLabel((p.started_at||'').slice(0,7))}${tch?' · المعلم: '+esc(tch):''} · ${p.active?'نشطة':'منتهية'}${p.paid?' · مدفوعة':''}</div>
+    <div class="muted mb">${monthLabel((p.started_at||'').slice(0,7))}${tch?' · المعلم: '+esc(tch):''} · ${doneState(p, p.used_sessions).label} · ${payState(p, paidSum(p)).label}</div>
     <div class="flex mb" style="gap:10px;flex-wrap:wrap">
       <div class="sess" style="padding:8px 14px"><div class="muted">العدد الحالي</div><b style="font-size:22px">${tot}</b></div>
       <div class="sess" style="padding:8px 14px"><div class="muted">اتعمل</div><b style="font-size:22px">${used}</b></div>
